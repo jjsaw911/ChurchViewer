@@ -44,7 +44,11 @@ enum Api {
         return try? JSONDecoder().decode(Problem.self, from: data).error
     }
 
-    private static func send(_ request: URLRequest) async throws -> Data {
+    /// `signingIn` changes what a 401 means. Everywhere else it is a session
+    /// that has run out and the app should ask again; on the sign-in request
+    /// itself it is simply the wrong password, and telling somebody they have
+    /// been "signed out" while they are trying to sign in is nonsense.
+    private static func send(_ request: URLRequest, signingIn: Bool = false) async throws -> Data {
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await URLSession.shared.data(for: request)
@@ -53,7 +57,12 @@ enum Api {
         }
 
         guard let http = response as? HTTPURLResponse else { throw Failure.message("No answer.") }
-        if http.statusCode == 401 { throw Failure.notSignedIn }
+        if http.statusCode == 401 {
+            if signingIn {
+                throw Failure.message(decodedError(data) ?? "That email and password don't match.")
+            }
+            throw Failure.notSignedIn
+        }
 
         // A 404 from a site that is plainly there means the routes are missing,
         // not that the password was wrong. Saying "that didn't work" to somebody
@@ -82,7 +91,10 @@ enum Api {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["email": email, "password": password])
 
-        return try JSONDecoder().decode(Account.self, from: try await send(request))
+        return try JSONDecoder().decode(
+            Account.self,
+            from: try await send(request, signingIn: true)
+        )
     }
 
     /// Whoever is already signed in on this device, or nothing.
