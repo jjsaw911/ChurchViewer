@@ -40,6 +40,7 @@ const RARELY: Item[] = [
   { href: "/admin/series", label: "Series", hint: "Group messages into a run" },
   { href: "/admin/social", label: "Social", hint: "Post to Facebook and Instagram" },
   { href: "/admin/people", label: "People", hint: "Who can get in, and invitations" },
+  { href: "/practice", label: "Practice", hint: "This week's songs, for whoever plays them" },
   { href: "/download", label: "Display app", hint: "For the projector computer" },
   { href: "/help", label: "How to run a service", hint: "The walkthrough, with pictures" },
 ];

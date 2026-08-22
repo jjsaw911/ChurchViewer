@@ -1,12 +1,22 @@
-# The two clients
+# The clients
 
-Three programs, three jobs:
+Each one is a job, and the job decides who installs it:
 
 | | Runs on | Job |
 |---|---|---|
 | **The web app** | Anywhere, any browser | Planning: the running order, songs, slides, media |
 | **The display** (`clients/mac`) | The Mac at the church, wired to the projector | Puts words on the screen. Holds everything it needs locally |
-| **The remote** (`clients/ipad`) | An iPad in somebody's hand | Drives the display: next, back, blank, jump to a song |
+| **The remote** (`clients/ipad`, `clients/android`) | A phone or iPad in somebody's hand | Drives the display: next, back, blank, jump to a song |
+| **Practice** (`clients/practice-ios`, `clients/practice`) | A musician's own phone | A web view on the practice page — the small version |
+| **Player** (`clients/player`) | A musician's own phone | The same job, native: signs in, lists the Sundays, downloads and plays |
+
+Practice is a separate app rather than a tab in the remote because it is for a
+different person. The remote is held by whoever runs the service; practice is
+for whoever plays, and a guitarist will not install something called "Remote".
+
+Its page — `/practice` — is installable on its own through Add to Home Screen,
+which is the right answer for most churches. The apps are for when phones start
+evicting the downloads, or when background audio matters.
 
 Nothing is built in these folders yet. This is the design they'll be built to,
 written down while it's cheap to change.
