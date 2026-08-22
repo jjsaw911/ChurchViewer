@@ -23,6 +23,10 @@ targets:
         # EXPORT-COMPLIANCE.md for what that means and why this is false.
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
+        # Songs mode plays recordings. Without this the song stops the moment
+        # the screen locks — which is exactly when somebody picks up a guitar.
+        UIBackgroundModes:
+          - audio
         # A phone is held whichever way the person is standing; a tablet on a
         # music stand is usually landscape. Both, on both.
         UISupportedInterfaceOrientations:

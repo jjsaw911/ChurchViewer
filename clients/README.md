@@ -6,9 +6,20 @@ Each one is a job, and the job decides who installs it:
 |---|---|---|
 | **The web app** | Anywhere, any browser | Planning: the running order, songs, slides, media |
 | **The display** (`clients/mac`) | The Mac at the church, wired to the projector | Puts words on the screen. Holds everything it needs locally |
-| **The remote** (`clients/ipad`, `clients/android`) | A phone or iPad in somebody's hand | Drives the display: next, back, blank, jump to a song |
+| **The remote** (`clients/ipad`, `clients/android`) | A phone or iPad in somebody's hand | Two modes: drives the display during a service, and the songs to practise from during the week |
 | **Practice** (`clients/practice-ios`, `clients/practice`) | A musician's own phone | A web view on the practice page — the small version |
-| **Player** (`clients/player`) | A musician's own phone | The same job, native: signs in, lists the Sundays, downloads and plays |
+| **Player** (`clients/player`) | — | The songs mode before it was merged into the remote. Kept as its own target; the shipping copy is inside `clients/ipad` |
+
+## One app, two modes
+
+`clients/ipad` opens as **Remote** — next, back, blank, jump to a song — and a
+Songs button in the bar switches to the week's set lists, downloaded and
+playable with no signal. The way back sits in the same corner.
+
+They are together because they are the same people more often than not: whoever
+runs Sunday morning is frequently also playing in the band on Thursday, and two
+apps meant two icons, two setups and two sign-ins for one church. The church is
+asked for once and shared by both modes.
 
 Practice is a separate app rather than a tab in the remote because it is for a
 different person. The remote is held by whoever runs the service; practice is

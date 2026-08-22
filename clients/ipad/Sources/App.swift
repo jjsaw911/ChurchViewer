@@ -2,27 +2,97 @@ import SwiftUI
 import WebKit
 import UIKit
 
-/// ChurchViewer — the remote.
+/// ChurchViewer — one app, two jobs.
 ///
-/// Held by whoever is running the service. It drives the display; it never puts
-/// anything on the projector itself.
+/// **Remote** drives the display during a service: next, back, blank, jump to a
+/// song. **Songs** is the same church's plans to practise from during the week —
+/// the set list, downloaded, playing with no signal.
+///
+/// Together rather than apart because they are the same people more often than
+/// not: whoever runs Sunday morning is frequently also playing in the band on
+/// Thursday, and two apps meant two icons, two setups and two sign-ins for one
+/// church. The mode is a button; nothing else about either job changed.
+enum Mode: String {
+    case remote
+    case songs
+}
+
 @main
 struct ChurchViewerRemoteApp: App {
     @StateObject private var settings = Settings()
+    @StateObject private var practice = AppState()
+    @StateObject private var downloads = Downloads()
+    @StateObject private var player = Player()
+
+    /// Which mode it opened in — remembered, because somebody who practises on
+    /// Thursday opens it again on Thursday, not on Sunday.
+    @AppStorage("mode") private var stored = Mode.remote.rawValue
+
+    private var mode: Mode { Mode(rawValue: stored) ?? .remote }
 
     var body: some Scene {
         WindowGroup {
-            RemoteView(settings: settings)
-                // A service is an hour long and an operator's hands are busy;
-                // the screen going to sleep mid-song is not acceptable.
-                .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-                .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+            Group {
+                switch mode {
+                case .remote:
+                    RemoteView(settings: settings, toSongs: { stored = Mode.songs.rawValue })
+                case .songs:
+                    PracticeRoot(toRemote: { stored = Mode.remote.rawValue })
+                }
+            }
+            .environmentObject(practice)
+            .environmentObject(downloads)
+            .environmentObject(player)
+            // One church for both jobs. The remote asked for it first and
+            // stores it under the same key, so switching modes never asks
+            // again — and changing it in one place changes it in both.
+            .task(id: settings.church) {
+                let name = Settings.name(in: settings.church)
+                if practice.church != name {
+                    practice.church = name
+                    practice.account = nil
+                }
+                player.use(church: name, downloads: downloads)
+                await practice.restore()
+            }
+            // A service is an hour long and an operator's hands are busy;
+            // the screen going to sleep mid-song is not acceptable. The same
+            // is true of words on a music stand.
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        }
+    }
+}
+
+/// Practice, inside the remote: sign in if needed, then the Sundays.
+///
+/// No "which church" step of its own — the remote already asked, and asking a
+/// second time for the same answer is how somebody ends up with the app
+/// pointed at two different churches.
+private struct PracticeRoot: View {
+    let toRemote: () -> Void
+    @EnvironmentObject private var practice: AppState
+
+    var body: some View {
+        if practice.church.isEmpty {
+            VStack(spacing: 16) {
+                Text("Which church?").font(.title2.weight(.semibold))
+                Text("Set it in Remote first — the two modes share it.")
+                    .foregroundStyle(.secondary)
+                Button("Back to Remote", action: toRemote).buttonStyle(.borderedProminent)
+            }
+            .padding(40)
+        } else if practice.account == nil {
+            SignInView(toRemote: toRemote)
+        } else {
+            PlansView(toRemote: toRemote)
         }
     }
 }
 
 private struct RemoteView: View {
     @ObservedObject var settings: Settings
+    let toSongs: () -> Void
 
     @State private var webView: WKWebView?
     /// Where the app has been sent since it opened; nil means the stored address.
@@ -55,7 +125,8 @@ private struct RemoteView: View {
                             current = settings.plansURL
                             reloadToken += 1
                         },
-                        onSettings: { showingSettings = true }
+                        onSettings: { showingSettings = true },
+                        onSongs: toSongs
                     )
                 }
                 .ignoresSafeArea(.keyboard)
@@ -101,6 +172,8 @@ private struct ControlBar: View {
     let onBlank: () -> Void
     let onPlans: () -> Void
     let onSettings: () -> Void
+    /// Out of the service and into the week: the songs, to practise.
+    let onSongs: () -> Void
 
     @Environment(\.horizontalSizeClass) private var width
 
@@ -127,6 +200,8 @@ private struct ControlBar: View {
                 status.blank ? "Blanked" : "Blank",
                 action: onBlank
             )
+
+            key("music.note.list", "Songs", action: onSongs)
         }
         .padding(.horizontal, narrow ? 8 : 16)
         .padding(.vertical, 10)
