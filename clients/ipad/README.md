@@ -57,3 +57,25 @@ and the Mac need nothing of each other but a network.
 - **A touch-first layout.** Right now the list is the web page as it renders on
   a tablet. Fine, not tuned: rows could be taller and the slide list could be a
   grid of big tiles.
+
+## The bundle identifier is the app's identity — don't lose it
+
+`Local.xcconfig` carries `CV_BUNDLE_ID` and `CV_TEAM`, and it is **not in git**.
+That is right for the team id, which names one developer's account. It is
+dangerous for the bundle id, which is the app's public identity: lose the file
+and `build.sh` quietly recreates it from the default in this repo. If that
+default is not what App Store Connect knows the app by, the next upload makes a
+*second* app record rather than a new build of the existing one.
+
+This has already happened once, on 2026-08-21: the working copy was wiped, the
+file went with it, and the next build wrote the default back.
+
+Before archiving for TestFlight, check the value against App Store Connect →
+your app → App Information → Bundle ID:
+
+```
+cat clients/ipad/Local.xcconfig
+```
+
+And note that an archive signed "Apple Development" cannot be uploaded — App
+Store Connect wants an "Apple Distribution" identity.
