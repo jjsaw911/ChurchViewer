@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { resetPasswordAction, type FormState } from "@/lib/auth/actions";
 
 const field =
-  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-900";
+  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-900";
 
 export default function ResetForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(

@@ -19,6 +19,10 @@ struct RunSheetWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        // Names this app in the user agent, so the site can leave out what
+        // makes no sense in here — "register your church" to somebody who is
+        // holding one church's app. Nothing about access hangs off it.
+        configuration.applicationNameForUserAgent = "ChurchViewerRemote"
         configuration.allowsInlineMediaPlayback = true
         // The page posts here whenever what's on the screen changes. Without
         // it, Blank is a button that changes no colour whatever it does.

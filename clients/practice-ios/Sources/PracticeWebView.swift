@@ -24,6 +24,10 @@ struct PracticeWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        // Names this app in the user agent, so the site can leave out what
+        // makes no sense in here — "register your church" to somebody who is
+        // holding one church's app. Nothing about access hangs off it.
+        configuration.applicationNameForUserAgent = "ChurchViewerPractice"
         configuration.allowsInlineMediaPlayback = true
         // Pressing play is already a gesture; this stops the web view
         // second-guessing one it has decided doesn't count.

@@ -5,7 +5,7 @@ import { registerAction, type FormState } from "@/lib/auth/actions";
 import { slugify } from "@/lib/tenant";
 
 const field =
-  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-900";
+  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-900";
 
 type Props = {
   /** When someone is already signed in we only need the church details. */
