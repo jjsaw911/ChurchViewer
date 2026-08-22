@@ -4,7 +4,11 @@ import { db } from "@/db/client";
 import { serviceItems, services } from "@/db/schema";
 import PlanList, { type PlanRow } from "@/components/services/PlanList";
 import { requireChurchAccess } from "@/lib/admin/guard";
-import { createServiceForDateAction } from "@/lib/services/actions";
+import {
+  createServiceForDateAction,
+  setChurchSlideThemeAction,
+} from "@/lib/services/actions";
+import ThemePicker from "@/components/services/ThemePicker";
 
 export const metadata: Metadata = { title: "Plans" };
 
@@ -129,6 +133,26 @@ export default async function PlansPage({ params }: PageProps<"/s/[tenant]/admin
           emptyMessage="No services have been and gone yet."
         />
       </section>
+
+      {/* Set once and every new plan starts here, which is the point: a look
+          chosen per service is a look nobody keeps consistent. */}
+      <details className="rounded-xl border border-stone-200 p-5 dark:border-stone-800">
+        <summary className="cursor-pointer text-sm font-semibold">House style</summary>
+        <form action={setChurchSlideThemeAction} className="space-y-4 pt-5">
+          <input type="hidden" name="tenant" value={tenant} />
+          <p className="text-sm text-stone-500">
+            How the words look on the screen, for every service this church plans. A
+            single service can depart from it, and so can one activity or one slide.
+          </p>
+          <ThemePicker name="slideTheme" defaultValue={church.slideTheme ?? ""} />
+          <button
+            type="submit"
+            className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
+          >
+            Save the house style
+          </button>
+        </form>
+      </details>
     </div>
   );
 }

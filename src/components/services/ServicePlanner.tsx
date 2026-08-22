@@ -2,9 +2,11 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toClock } from "@/lib/format";
 import MediaField from "@/components/admin/MediaField";
 import ActivitySlides from "@/components/services/ActivitySlides";
 import ScreenPreview from "@/components/services/ScreenPreview";
+import ThemePicker from "@/components/services/ThemePicker";
 import ScreenPreviewDialog from "@/components/services/ScreenPreviewDialog";
 import {
   addServiceItemAction,
@@ -24,19 +26,24 @@ import {
   toClockValue,
   type PlanEntry,
 } from "@/lib/services/timeline";
+import { resolveTheme, type SlideTheme } from "@/lib/services/themes";
 import type { SlidePayload } from "@/lib/songs/types";
 
 /**
  * The service as a clock you can click.
  *
- * The ruler runs down the left in quarter hours. Anything planned sits against
- * the time it happens; anything not planned yet is an empty quarter hour with a
- * "+" on it — which is the whole interaction: click 9:00, say what happens at
- * 9:00. An activity can hold others (the worship set holds its songs), and each
- * one carries the slides that go on the screen while it runs.
+ * The ruler runs down the left at whatever step is chosen — quarter hours to
+ * read a whole morning, single minutes to place something exactly. Anything
+ * planned sits against the time it happens, labelled with the time it actually
+ * happens rather than the rung it hangs from; anything not planned yet is an
+ * empty rung with a "+" on it — which is the whole interaction: click 9:00, say
+ * what happens at 9:00. An activity can hold others (the worship set holds its
+ * songs), and each one carries the slides that go on the screen while it runs.
  */
 
-const STEP_MINUTES = 15;
+/** The rungs the ruler can be drawn at, coarsest first. */
+const STEP_CHOICES = [15, 10, 5, 1] as const;
+const DEFAULT_STEP_MINUTES = 15;
 
 export type PlanItem = {
   id: string;
@@ -46,6 +53,10 @@ export type PlanItem = {
   durationSeconds: number;
   /** A start pinned by hand, `HH:MM`, or null to follow the item before it. */
   startsAt: string | null;
+  /** A design pinned to this activity, or null to follow the service. */
+  slideTheme: string | null;
+  /** The linked song's own design, which an activity's own still beats. */
+  songSlideTheme: string | null;
   owner: string;
   notes: string;
   songId: string | null;
@@ -103,6 +114,17 @@ const field =
  */
 const PIXELS_PER_MINUTE = 5;
 
+/**
+ * What a drag settles on. One pixel is twelve seconds at the rate above, which
+ * is finer than a hand can hold — so the drag lands on a quarter minute and the
+ * exact seconds are typed in the panel instead.
+ */
+const SNAP_SECONDS = 15;
+
+/** The bounds the server keeps too, so a drag can't show a length that won't save. */
+const clampItemSeconds = (seconds: number) =>
+  Math.max(0, Math.min(240 * 60, Math.round(seconds)));
+
 /** The same map without one key, or the same object when it wasn't in it. */
 function forget(lengths: Record<string, number>, itemId: string): Record<string, number> {
   if (lengths[itemId] === undefined) return lengths;
@@ -123,16 +145,18 @@ type Drag = {
 };
 
 type Resize = {
-  /** The minutes being dragged onto an item right now, or null when idle. */
+  /** The seconds being dragged onto an item right now, keyed by item id. */
   pending: Record<string, number>;
-  begin: (itemId: string, fromMinutes: number, fromY: number) => void;
-  /** One minute at a time, for the buttons and for anyone on a keyboard. */
-  step: (itemId: string, fromMinutes: number, delta: number) => void;
+  begin: (itemId: string, fromSeconds: number, fromY: number) => void;
+  /** A fixed number of seconds, for the buttons and for anyone on a keyboard. */
+  step: (itemId: string, fromSeconds: number, delta: number) => void;
 };
 
 /** What the corner preview is currently showing. */
 export type Focus = {
   itemId: string;
+  /** The design this item's words are drawn in, for every preview of it. */
+  theme: SlideTheme;
   title: string;
   slides: SlidePayload[];
   background: Background | null;
@@ -154,6 +178,8 @@ type Shared = {
   songOptions: { id: string; title: string }[];
   slideSources: SlideSource[];
   uploadsEnabled: boolean;
+  /** The design an activity is drawn in, resolved down the whole chain. */
+  themeFor: (item: PlanItem) => SlideTheme;
   drag: Drag;
   resize: Resize;
 };
@@ -237,14 +263,15 @@ function AddActivityForm({
         </label>
 
         <label className="space-y-1 text-xs">
-          <span className="block font-medium">Minutes</span>
+          <span className="block font-medium">Length</span>
           <input
-            name="durationMinutes"
-            type="number"
-            min={0}
-            defaultValue={kind === "sermon" ? 30 : 5}
+            name="durationClock"
+            inputMode="numeric"
+            placeholder="4:37"
+            defaultValue={kind === "sermon" ? "30:00" : "5:00"}
             key={kind}
-            className={`${field} w-20`}
+            title="Minutes and seconds, or just minutes"
+            className={`${field} w-20 font-mono`}
           />
         </label>
       </div>
@@ -470,8 +497,9 @@ function ActivityBlock({
   const [previewing, setPreviewing] = useState(false);
   const [over, setOver] = useState<"before" | "inside" | null>(null);
   const item = entry.item;
-  const minutes = Math.round(item.durationSeconds / 60);
-  const runsFor = Math.round(entry.endMinutes - entry.startMinutes);
+  const seconds = item.durationSeconds;
+  const minutes = Math.round(seconds / 60);
+  const runsForSeconds = Math.round((entry.endMinutes - entry.startMinutes) * 60);
   const holdsOthers = entry.children.length > 0;
   const slides = effectiveSlides({ slides: item.slides, songSlides: item.songSlides });
   const ownSlides = item.slides.length > 0;
@@ -492,6 +520,7 @@ function ActivityBlock({
         shared.focus({
           itemId: item.id,
           title: item.title,
+          theme: shared.themeFor(item),
           slides,
           background: item.background,
           picture,
@@ -517,7 +546,7 @@ function ActivityBlock({
       }}
       // A longer activity is a taller box, but only up to a point: at true
       // proportions the sermon would push everything after it off the screen.
-      style={{ minHeight: 34 + Math.min(90, (holdsOthers ? runsFor : minutes) * 1.6) }}
+      style={{ minHeight: 34 + Math.min(90, (holdsOthers ? runsForSeconds / 60 : minutes) * 1.6) }}
       className={`flex flex-col rounded-xl border bg-white dark:bg-stone-900 ${
         over === "before"
           ? "border-amber-500 shadow-[0_-3px_0_0_theme(colors.amber.500)]"
@@ -555,6 +584,7 @@ function ActivityBlock({
         <button type="button" onClick={() => setPreviewing(true)} title="See it full size">
           <ScreenPreview
             aspect={shared.screenAspect}
+            theme={shared.themeFor(item)}
             slide={slides[0] ?? null}
             slideCount={slides.length}
             background={item.background}
@@ -577,32 +607,33 @@ function ActivityBlock({
             grip they haven't been told about. */}
         {holdsOthers ? (
           <span className="text-xs text-stone-500" title="As long as what's inside it">
-            {runsFor}m
+            {toClock(runsForSeconds)}
           </span>
         ) : (
           <span className="flex items-center rounded-lg border border-stone-200 dark:border-stone-700">
             <button
               type="button"
-              onClick={() => shared.resize.step(item.id, minutes, -1)}
-              disabled={minutes <= 0}
-              aria-label={`Make ${item.title} a minute shorter`}
+              onClick={() => shared.resize.step(item.id, seconds, -SNAP_SECONDS)}
+              disabled={seconds <= 0}
+              aria-label={`Make ${item.title} fifteen seconds shorter`}
               className="px-1.5 py-0.5 text-xs text-stone-500 hover:bg-stone-100 disabled:opacity-30 dark:hover:bg-stone-800"
             >
               −
             </button>
             <span
-              className={`w-9 text-center text-xs tabular-nums ${
+              title="Minutes and seconds"
+              className={`w-12 text-center text-xs tabular-nums ${
                 shared.resize.pending[item.id] !== undefined
                   ? "font-semibold text-amber-700 dark:text-amber-500"
                   : "text-stone-500"
               }`}
             >
-              {minutes}m
+              {toClock(seconds)}
             </span>
             <button
               type="button"
-              onClick={() => shared.resize.step(item.id, minutes, 1)}
-              aria-label={`Make ${item.title} a minute longer`}
+              onClick={() => shared.resize.step(item.id, seconds, SNAP_SECONDS)}
+              aria-label={`Make ${item.title} fifteen seconds longer`}
               className="px-1.5 py-0.5 text-xs text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
             >
               +
@@ -754,14 +785,15 @@ function ActivityBlock({
               </label>
 
               <label className="space-y-1 text-xs">
-                <span className="block font-medium">Minutes</span>
+                <span className="block font-medium">Length</span>
                 <input
-                  name="durationMinutes"
-                  type="number"
-                  min={0}
-                  defaultValue={minutes}
+                  name="durationClock"
+                  inputMode="numeric"
+                  placeholder="4:37"
+                  defaultValue={toClock(seconds)}
                   disabled={holdsOthers}
-                  className={`${field} w-20 disabled:opacity-50`}
+                  title="Minutes and seconds, or just minutes"
+                  className={`${field} w-20 font-mono disabled:opacity-50`}
                 />
               </label>
             </div>
@@ -770,6 +802,16 @@ function ActivityBlock({
               Leave the start empty and it begins when the item before it ends.
               {holdsOthers ? " This one is as long as what's inside it." : ""}
             </p>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium">How the words look</span>
+              <ThemePicker
+                name="slideTheme"
+                defaultValue={item.slideTheme ?? ""}
+                inheritLabel="The service's design"
+                aspect={shared.screenAspect}
+              />
+            </div>
 
             <div className="flex flex-wrap items-end gap-2">
               <label className="space-y-1 text-xs">
@@ -869,7 +911,7 @@ function ActivityBlock({
         <div
           onPointerDown={(event) => {
             event.preventDefault();
-            shared.resize.begin(item.id, minutes, event.clientY);
+            shared.resize.begin(item.id, seconds, event.clientY);
           }}
           title="Drag to change how long it runs"
           className="group/resize mt-auto flex h-4 cursor-ns-resize items-center justify-center rounded-b-xl border-t border-stone-100 hover:bg-amber-50 dark:border-stone-800 dark:hover:bg-amber-950/30"
@@ -948,6 +990,8 @@ export default function ServicePlanner({
   slideSources,
   uploadsEnabled,
   screenAspect,
+  serviceSlideTheme,
+  churchSlideTheme,
 }: {
   tenant: string;
   serviceId: string;
@@ -959,6 +1003,9 @@ export default function ServicePlanner({
   uploadsEnabled: boolean;
   /** The shape of the screen this service goes on, like "16:9". */
   screenAspect: string;
+  /** The two designs above an activity: this service's, then the church's. */
+  serviceSlideTheme: string | null;
+  churchSlideTheme: string | null;
 }) {
   const router = useRouter();
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -966,6 +1013,8 @@ export default function ServicePlanner({
   const [pending, setPending] = useState<Record<string, number>>({});
   const [focused, setFocused] = useState<Focus | null>(null);
   const [showCorner, setShowCorner] = useState(true);
+  /** How fine the ruler is drawn. A view setting: nothing about it is saved. */
+  const [stepMinutes, setStepMinutes] = useState<number>(DEFAULT_STEP_MINUTES);
   /** Set while somebody is walking the whole service in the preview. */
   const [rehearsing, setRehearsing] = useState<string | null>(null);
 
@@ -974,10 +1023,21 @@ export default function ServicePlanner({
    * activity that actually puts something on the screen, which is what the
    * service opens with.
    */
+  /**
+   * The design an activity is drawn in: its own, then its song's, then the
+   * service's, then the church's — the same order the projector settles.
+   */
+  const themeFor = useCallback(
+    (item: PlanItem) =>
+      resolveTheme(item.slideTheme, item.songSlideTheme, serviceSlideTheme, churchSlideTheme),
+    [serviceSlideTheme, churchSlideTheme],
+  );
+
   const asFocus = useCallback((item: PlanItem): Focus => {
     const slides = effectiveSlides(item);
     return {
       itemId: item.id,
+      theme: themeFor(item),
       title: item.title,
       slides,
       background: item.background,
@@ -987,7 +1047,7 @@ export default function ServicePlanner({
           : null,
       video: item.attachment?.kind === "video" || item.attachment?.kind === "youtube",
     };
-  }, []);
+  }, [themeFor]);
 
   /**
    * The service as a run of screens.
@@ -1022,16 +1082,16 @@ export default function ServicePlanner({
    * lengths here are merged into the layout before it's worked out, so the
    * times on the ruler are the times you'd get if you let go now.
    */
-  const beginResize = (itemId: string, fromMinutes: number, fromY: number) => {
-    let minutes = fromMinutes;
+  const beginResize = (itemId: string, fromSeconds: number, fromY: number) => {
+    let seconds = fromSeconds;
 
     const onMove = (event: PointerEvent) => {
-      const next = Math.max(
-        0,
-        Math.min(240, fromMinutes + Math.round((event.clientY - fromY) / PIXELS_PER_MINUTE)),
+      const travelled = ((event.clientY - fromY) / PIXELS_PER_MINUTE) * 60;
+      const next = clampItemSeconds(
+        Math.round((fromSeconds + travelled) / SNAP_SECONDS) * SNAP_SECONDS,
       );
-      if (next === minutes) return;
-      minutes = next;
+      if (next === seconds) return;
+      seconds = next;
       setPending((current) => ({ ...current, [itemId]: next }));
     };
 
@@ -1039,13 +1099,13 @@ export default function ServicePlanner({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
 
-      if (minutes === fromMinutes) {
+      if (seconds === fromSeconds) {
         setPending((current) => forget(current, itemId));
         return;
       }
 
       startTransition(async () => {
-        const result = await setItemDurationAction({ tenant, serviceId, itemId, minutes });
+        const result = await setItemDurationAction({ tenant, serviceId, itemId, seconds });
         if (!result.ok) setDropError(result.error ?? "That length didn't save.");
         router.refresh();
         // Held until the refreshed plan arrives, so the box doesn't snap back
@@ -1058,14 +1118,17 @@ export default function ServicePlanner({
     window.addEventListener("pointerup", onUp);
   };
 
-  /** The same change, one minute at a time, from a button. */
-  const stepResize = (itemId: string, fromMinutes: number, delta: number) => {
-    const minutes = Math.max(0, Math.min(240, fromMinutes + delta));
-    if (minutes === fromMinutes) return;
+  /** The same change, a quarter minute at a time, from a button. */
+  const stepResize = (itemId: string, fromSeconds: number, delta: number) => {
+    // From an odd length the first press lands on the quarter minute rather
+    // than carrying the stray seconds along for ever.
+    const target = Math.round((fromSeconds + delta) / SNAP_SECONDS) * SNAP_SECONDS;
+    const seconds = clampItemSeconds(target);
+    if (seconds === fromSeconds) return;
 
-    setPending((current) => ({ ...current, [itemId]: minutes }));
+    setPending((current) => ({ ...current, [itemId]: seconds }));
     startTransition(async () => {
-      const result = await setItemDurationAction({ tenant, serviceId, itemId, minutes });
+      const result = await setItemDurationAction({ tenant, serviceId, itemId, seconds });
       if (!result.ok) setDropError(result.error ?? "That length didn't save.");
       router.refresh();
       setPending((current) => forget(current, itemId));
@@ -1102,6 +1165,7 @@ export default function ServicePlanner({
     songOptions,
     slideSources,
     uploadsEnabled,
+    themeFor,
     drag,
     resize: { pending, begin: beginResize, step: stepResize },
   };
@@ -1111,12 +1175,12 @@ export default function ServicePlanner({
       ? items.map((item) =>
           pending[item.id] === undefined
             ? item
-            : { ...item, durationSeconds: pending[item.id] * 60 },
+            : { ...item, durationSeconds: pending[item.id] },
         )
       : items;
 
     const plan = layoutPlan(dragged, serviceStartsAt);
-    const slots = timeSlots(plan.startMinutes, plan.endMinutes, STEP_MINUTES);
+    const slots = timeSlots(plan.startMinutes, plan.endMinutes, stepMinutes);
     const first = slots[0];
     const lastIndex = slots.length - 1;
 
@@ -1128,7 +1192,7 @@ export default function ServicePlanner({
     plan.tree.forEach((entry, index) => {
       const slot = Math.min(
         lastIndex,
-        Math.max(0, Math.floor((entry.startMinutes - first) / STEP_MINUTES)),
+        Math.max(0, Math.floor((entry.startMinutes - first) / stepMinutes)),
       );
       startingAt.set(slot, [...(startingAt.get(slot) ?? []), { entry, index }]);
     });
@@ -1140,7 +1204,7 @@ export default function ServicePlanner({
         // A tick the middle of a long sermon runs through isn't free to plan on.
         const covered = plan.tree.some(
           (entry) =>
-            entry.startMinutes < minutes + STEP_MINUTES && entry.endMinutes > minutes,
+            entry.startMinutes < minutes + stepMinutes && entry.endMinutes > minutes,
         );
 
         // The new activity slots in after whatever is already running by then.
@@ -1167,7 +1231,7 @@ export default function ServicePlanner({
         };
       }),
     };
-  }, [items, pending, serviceStartsAt]);
+  }, [items, pending, serviceStartsAt, stepMinutes]);
 
   return (
     <div>
@@ -1181,6 +1245,7 @@ export default function ServicePlanner({
           <ScreenPreview
             size="full"
             aspect={screenAspect}
+            theme={showing.theme}
             slide={showing.slides[0] ?? null}
             slideCount={showing.slides.length}
             background={showing.background}
@@ -1241,11 +1306,44 @@ export default function ServicePlanner({
         </p>
       ) : null}
 
+      {/* How fine the ruler is drawn. Quarter hours read a whole morning at a
+          glance; single minutes are for placing something exactly, which is
+          what a click on an empty rung pins it to. */}
+      <div className="mb-2 flex items-center justify-end gap-1 text-xs text-stone-500">
+        <span className="mr-1">Ruler</span>
+        {STEP_CHOICES.map((choice) => (
+          <button
+            key={choice}
+            type="button"
+            onClick={() => setStepMinutes(choice)}
+            aria-pressed={stepMinutes === choice}
+            title={`Draw the ruler every ${choice} minute${choice === 1 ? "" : "s"}`}
+            className={`rounded-md border px-1.5 py-0.5 tabular-nums ${
+              stepMinutes === choice
+                ? "border-stone-400 bg-stone-100 font-semibold text-stone-900 dark:border-stone-500 dark:bg-stone-800 dark:text-stone-100"
+                : "border-stone-200 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
+            }`}
+          >
+            {choice}m
+          </button>
+        ))}
+      </div>
+
       <div className="divide-y divide-stone-100 dark:divide-stone-800/60">
         {rows.map((row) => (
           <div key={row.minutes} className="flex gap-2 py-0.5">
-            <span className="w-16 shrink-0 pt-3 text-right font-mono text-xs text-stone-400">
-              {formatTimeOfDay(row.minutes)}
+            {/* The time the first thing on this rung actually starts, not the
+                rung it hangs from: a song at 10:35 filed under the 10:30 tick
+                used to read as 10:30, and the plan looked like it jumped. */}
+            <span
+              className="w-16 shrink-0 pt-3 text-right font-mono text-xs text-stone-400"
+              title={
+                row.starting[0] && row.starting[0].entry.startMinutes !== row.minutes
+                  ? `On the ${formatTimeOfDay(row.minutes)} rung`
+                  : undefined
+              }
+            >
+              {row.starting[0]?.entry.startsAt ?? formatTimeOfDay(row.minutes)}
             </span>
 
             <div className="min-w-0 flex-1 space-y-2">

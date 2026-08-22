@@ -5,6 +5,7 @@ import ScreenPreview from "@/components/services/ScreenPreview";
 import type { Background } from "@/lib/media/background";
 import { publishLive } from "@/lib/services/live";
 import type { SlidePayload } from "@/lib/songs/types";
+import type { SlideTheme } from "@/lib/services/themes";
 
 /**
  * What the room will see, at the size somebody can actually read.
@@ -21,6 +22,8 @@ import type { SlidePayload } from "@/lib/songs/types";
 export type PreviewItem = {
   itemId: string;
   title: string;
+  /** How this item's words are drawn, so a rehearsal shows Sunday's design. */
+  theme: SlideTheme;
   slides: SlidePayload[];
   background: Background | null;
   picture: string | null;
@@ -157,6 +160,7 @@ export default function ScreenPreviewDialog({
         <ScreenPreview
           size="full"
           aspect={aspect}
+          theme={current?.theme}
           slide={slide}
           slideCount={slides.length}
           background={current?.background ?? null}

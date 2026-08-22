@@ -14,6 +14,13 @@ import {
 } from "@/lib/services/ordering";
 import { normaliseSlides, slidesFromText } from "@/lib/services/slides";
 import { layoutPlan, timeSlots, toClockValue } from "@/lib/services/timeline";
+import {
+  DEFAULT_THEME_ID,
+  pinnedTheme,
+  resolveTheme,
+  themeForSlide,
+  themeById,
+} from "@/lib/services/themes";
 
 type Row = {
   id: string;
@@ -133,6 +140,40 @@ test("an empty service still offers a stretch of clock to plan on", () => {
   assert.ok(slots.length >= 6);
 });
 
+test("the ruler can be drawn finer than a quarter hour", () => {
+  const slots = timeSlots(10 * 60, 10 * 60 + 20, 5);
+
+  assert.equal(toClockValue(slots[0]), "10:00");
+  assert.equal(toClockValue(slots[1]), "10:05");
+  assert.equal(toClockValue(slots[2]), "10:10");
+});
+
+test("a fine ruler over a long service stops rather than drawing thousands of rungs", () => {
+  // Three hours at one-minute rungs would be 180 of them.
+  const slots = timeSlots(9 * 60, 12 * 60, 1, 90, 60);
+
+  assert.equal(slots.length, 60);
+  assert.equal(toClockValue(slots[0]), "09:00");
+  assert.equal(toClockValue(slots[slots.length - 1]), "09:59");
+});
+
+test("a song that isn't a whole number of minutes keeps its real length", () => {
+  // 4:37, the length a recording actually is. Rounding it to 5:00 would push
+  // everything after it 23 seconds late, and again for every song after that.
+  const plan = layoutPlan(
+    [
+      { id: "song", parentId: null, durationSeconds: 277, startsAt: null },
+      { id: "reading", parentId: null, durationSeconds: 120, startsAt: null },
+    ],
+    "10:35",
+  );
+
+  assert.equal(plan.flat[0].startsAt, "10:35 AM");
+  // 10:35 + 4:37 = 10:39:37 — the reading starts there, not at 10:40.
+  assert.equal(plan.flat[1].startMinutes, 10 * 60 + 35 + 277 / 60);
+  assert.equal(plan.endMinutes, 10 * 60 + 35 + 397 / 60);
+});
+
 test("pasted text becomes one slide per blank line", () => {
   const slides = slidesFromText(
     "Men's breakfast, Saturday 8am\nIn the hall\n\n\nBaptism class starts the 21st\n",
@@ -185,4 +226,42 @@ test("dragging into a level it wasn't on puts it in the right place there", () =
     "reading",
     "song-2",
   ]);
+});
+
+test("the design in force is the most specific one somebody set", () => {
+  // Activity, song, service, church — in that order.
+  assert.equal(resolveTheme("bold", "quiet", "modern", "hymn").id, "bold");
+  assert.equal(resolveTheme(null, "quiet", "modern", "hymn").id, "quiet");
+  assert.equal(resolveTheme(null, null, "modern", "hymn").id, "modern");
+  assert.equal(resolveTheme(null, null, null, "hymn").id, "hymn");
+});
+
+test("nothing set anywhere is the design the screen always had", () => {
+  assert.equal(resolveTheme(null, null, null, null).id, DEFAULT_THEME_ID);
+  assert.equal(resolveTheme().id, "classic");
+});
+
+test("a design this build doesn't know falls through to the level above", () => {
+  // A church that used a design a later build dropped should look like its
+  // service, not like nothing.
+  assert.equal(resolveTheme("no-such-design", null, "quiet", null).id, "quiet");
+  assert.equal(resolveTheme("no-such-design").id, DEFAULT_THEME_ID);
+});
+
+test("a slide with no design of its own keeps the one it inherits", () => {
+  const inherited = themeById("bold");
+
+  // The bug worth guarding: falling back to the default here would redraw an
+  // inherited design as Classic on the one slide that didn't ask for anything.
+  assert.equal(themeForSlide(undefined, inherited).id, "bold");
+  assert.equal(themeForSlide("", inherited).id, "bold");
+  assert.equal(themeForSlide("no-such-design", inherited).id, "bold");
+  assert.equal(themeForSlide("quiet", inherited).id, "quiet");
+});
+
+test("only a design that exists is stored; anything else means follow along", () => {
+  assert.equal(pinnedTheme("quiet"), "quiet");
+  assert.equal(pinnedTheme(""), null);
+  assert.equal(pinnedTheme("nonsense"), null);
+  assert.equal(pinnedTheme(null), null);
 });

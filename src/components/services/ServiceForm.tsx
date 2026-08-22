@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import MediaField from "@/components/admin/MediaField";
+import ThemePicker from "@/components/services/ThemePicker";
 import { saveServiceAction, type ServiceState } from "@/lib/services/actions";
 
 const field =
@@ -13,6 +14,7 @@ export type ServiceFormValues = {
   heldOn: string;
   startsAt: string;
   backgroundSrc: string | null;
+  slideTheme: string | null;
   screenAspect: string;
   notes: string;
 };
@@ -112,6 +114,20 @@ export default function ServiceForm({
         uploadsEnabled={uploadsEnabled}
         hint="Sits behind the words for the whole service: a picture, a video that loops silently, or a colour. Anything busy or bright makes lyrics hard to read from the back — the screen darkens it, but a quiet background still wins. Leave it empty for black."
       />
+
+      <div className="space-y-1.5">
+        <span className="text-sm font-medium">How the words look</span>
+        <p className="text-xs text-stone-500">
+          For this whole service. An activity can still be given its own, and so can a
+          single slide.
+        </p>
+        <ThemePicker
+          name="slideTheme"
+          defaultValue={initial("slideTheme", service?.slideTheme ?? "")}
+          inheritLabel="The church's house style"
+          aspect={initial("screenAspect", service?.screenAspect ?? "16:9")}
+        />
+      </div>
 
       <div className="space-y-1.5">
         <label htmlFor="notes" className="text-sm font-medium">

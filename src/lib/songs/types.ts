@@ -26,4 +26,10 @@ export type SlidePayload = {
   endMs: number;
   /** "Verse 1", "Chorus" — optional, for the operator's benefit. */
   label?: string;
+  /**
+   * A design for this one slide, overriding everything above it — see
+   * `src/lib/services/themes.ts`. Absent, and the slide follows its activity,
+   * which follows the service, which follows the church.
+   */
+  theme?: string;
 };

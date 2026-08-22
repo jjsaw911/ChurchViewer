@@ -12,6 +12,7 @@ import {
   usePresence,
 } from "@/lib/services/live";
 import { slideAt } from "@/lib/songs/slides";
+import { themeById, themeForSlide } from "@/lib/services/themes";
 import { asGain, type LiveState } from "@/lib/live/protocol";
 import type { Background } from "@/lib/media/background";
 import type { PresentItem } from "@/lib/services/present";
@@ -398,6 +399,11 @@ export default function LiveOutput({
   // still has something on it, which is the opposite of what was asked for.
   const background = state.blank ? null : (item?.background ?? fallbackBackground);
 
+  // The design this activity is drawn in, and then the one this particular
+  // slide asked for if it asked for anything. Settled here rather than in the
+  // canvas so the scrim behind the words matches the words.
+  const theme = themeForSlide(slide?.theme, item?.theme ?? themeById(null));
+
   return (
     <div
       // What the slide's sizes are measured against.
@@ -406,13 +412,13 @@ export default function LiveOutput({
     >
       {/* Words first: whatever is behind them is darkened, because a line
           nobody at the back can read is worse than no picture at all. */}
-      <BackgroundLayer background={background} />
+      <BackgroundLayer background={background} scrim={theme.scrim} drift={theme.drift} />
 
       {slide ? (
         // The same component the previews use, at the same proportions — so
         // what somebody checked on Thursday is what the room reads on Sunday.
         <div className="absolute inset-0">
-          <SlideCanvas slide={slide} />
+          <SlideCanvas slide={slide} theme={theme} />
         </div>
       ) : state.blank ? (
         // Blanked on purpose. Nothing at all, not even the church's name — the

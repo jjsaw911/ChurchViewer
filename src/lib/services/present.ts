@@ -2,6 +2,7 @@ import { resolveAttachment, type Attachment } from "@/lib/media/attachment";
 import { resolveBackground, type Background } from "@/lib/media/background";
 import { effectiveSlides } from "@/lib/services/slides";
 import { layoutPlan } from "@/lib/services/timeline";
+import { resolveTheme, type SlideTheme } from "@/lib/services/themes";
 import { playbackUrl } from "@/lib/storage";
 import { youtubeVideoId } from "@/lib/youtube";
 import type { PlanItemRow } from "@/lib/services/plan";
@@ -43,6 +44,13 @@ export type PresentItem = {
    * screen draws as black. A picture, a loop, or a colour.
    */
   background: Background | null;
+  /**
+   * How this activity's words are drawn — the design resolved down the chain
+   * that starts with the activity's own and ends with the church's house
+   * style. A slide carrying its own design still overrides this one, which the
+   * canvas settles at the moment it draws.
+   */
+  theme: SlideTheme;
   /** Set when there's a recording this item's slides are timed against. */
   videoId: string | null;
   audioUrl: string | null;
@@ -72,6 +80,8 @@ export async function presentItems(
   withMedia = true,
   /** The service's own background, behind anything without one of its own. */
   serviceBackgroundSrc: string | null = null,
+  /** The two designs above an activity: the service's, then the church's. */
+  themes: { service?: string | null; church?: string | null } = {},
 ): Promise<PresentItem[]> {
   const plan = layoutPlan(rows, serviceStartsAt);
   const serviceBackground = await resolveBackground(serviceBackgroundSrc);
@@ -109,6 +119,14 @@ export async function presentItems(
           (await resolveBackground(item.backgroundSrc)) ??
           (await resolveBackground(item.songBackgroundSrc)) ??
           serviceBackground,
+        // Same order as the background above, and for the same reason: the
+        // most specific thing somebody set is the thing they meant.
+        theme: resolveTheme(
+          item.slideTheme,
+          item.songSlideTheme,
+          themes.service,
+          themes.church,
+        ),
         videoId,
         audioUrl,
         timingOffsetMs: item.songTimingOffsetMs ?? 0,

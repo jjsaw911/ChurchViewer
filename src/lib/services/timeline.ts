@@ -188,10 +188,17 @@ export function timeSlots(
   endMinutes: number,
   stepMinutes = 15,
   minimumSpanMinutes = 90,
+  maxSlots = 240,
 ): number[] {
   const step = Math.max(1, stepMinutes);
   const first = Math.floor(startMinutes / step) * step;
-  const last = Math.max(endMinutes + step, first + minimumSpanMinutes);
+  const wanted = Math.max(endMinutes + step, first + minimumSpanMinutes);
+
+  // A fine step over a long plan would otherwise put thousands of rungs on the
+  // ruler. Past the cap the ruler simply stops: the plan below it is unchanged,
+  // and a step this fine is for reading the next few minutes closely, not for
+  // scrolling an afternoon.
+  const last = Math.min(wanted, first + (Math.max(1, maxSlots) - 1) * step);
 
   const slots: number[] = [];
   for (let minute = first; minute <= last; minute += step) slots.push(minute);

@@ -18,11 +18,26 @@ export default function BackgroundLayer({
   background,
   /** Previews are small and there may be forty of them on one page. */
   still = false,
+  /**
+   * How black the scrim is, from the design in force. A design meant for a
+   * camera in the room wants less of it than one meant for a bright hall.
+   */
+  scrim = 0.45,
+  /** A slow push, so a photograph doesn't sit on the wall looking frozen. */
+  drift = false,
 }: {
   background: Background | null;
   still?: boolean;
+  scrim?: number;
+  drift?: boolean;
 }) {
   if (!background) return null;
+
+  // A still is a thumbnail: it neither plays nor moves, whatever the design says.
+  const moving = drift && !still;
+  const motion = moving
+    ? { animation: "cv-backdrop-drift 28s ease-in-out infinite alternate" }
+    : null;
 
   if (background.kind === "colour") {
     return (
@@ -47,17 +62,26 @@ export default function BackgroundLayer({
           autoPlay={!still}
           preload={still ? "metadata" : "auto"}
           playsInline
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          style={motion ?? undefined}
+          className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
+            moving ? "cv-drift" : ""
+          }`}
         />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={background.url}
           alt=""
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          style={motion ?? undefined}
+          className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
+            moving ? "cv-drift" : ""
+          }`}
         />
       )}
-      <div className="pointer-events-none absolute inset-0 bg-black/45" />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundColor: `rgba(0,0,0,${Math.max(0, Math.min(1, scrim))})` }}
+      />
     </>
   );
 }

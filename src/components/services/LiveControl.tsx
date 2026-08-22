@@ -124,6 +124,7 @@ export default function LiveControl({
     .map((item) => ({
       itemId: item.id,
       title: item.title,
+      theme: item.theme,
       slides: item.slides,
       background: item.background,
       picture: item.attachment?.kind === "image" ? item.attachment.url : null,
@@ -458,6 +459,7 @@ export default function LiveControl({
                    <ScreenPreview
                     size="full"
                     aspect={screenAspect}
+                    theme={item.theme}
                     slide={onScreen}
                     slideCount={item.slides.length}
                     background={state.blank ? null : item.background}
@@ -603,6 +605,7 @@ export default function LiveControl({
 
                 <ScreenPreview
                   aspect={screenAspect}
+                  theme={item.theme}
                   slide={item.slides[0] ?? null}
                   slideCount={item.slides.length}
                   background={item.background}

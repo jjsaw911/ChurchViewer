@@ -9,6 +9,7 @@ import {
 } from "@/lib/services/actions";
 import { IMPORTABLE } from "@/lib/services/import";
 import { slidesFromText, type SlideSource } from "@/lib/services/slides";
+import { SLIDE_THEMES } from "@/lib/services/themes";
 import type { SlidePayload } from "@/lib/songs/types";
 
 const field =
@@ -153,6 +154,25 @@ export default function ActivitySlides({
                   }
                   className={`${field} w-28`}
                 />
+                {/* A compact list rather than the swatches used where a design
+                    is set once: this sits on every slide, and forty grids of
+                    pictures is a page nobody can read. */}
+                <select
+                  aria-label={`Design for slide ${index + 1}`}
+                  value={slide.theme ?? ""}
+                  onChange={(event) =>
+                    update(index, { theme: event.target.value || undefined })
+                  }
+                  title="How this one slide looks"
+                  className={`${field} w-28`}
+                >
+                  <option value="">Follows</option>
+                  {SLIDE_THEMES.map((theme) => (
+                    <option key={theme.id} value={theme.id}>
+                      {theme.name}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   onClick={() => swap(index, -1)}

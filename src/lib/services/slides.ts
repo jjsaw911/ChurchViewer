@@ -1,3 +1,4 @@
+import { isThemeId } from "@/lib/services/themes";
 import type { SlidePayload } from "@/lib/songs/types";
 
 /**
@@ -27,6 +28,9 @@ export function normaliseSlides(slides: SlidePayload[]): SlidePayload[] {
       ...slide,
       lines: slide.lines.map((line) => line.trim()).filter(Boolean),
       label: slide.label?.trim() || undefined,
+      // A design this build doesn't know is dropped rather than stored, so a
+      // slide can't carry a look nothing can draw.
+      theme: isThemeId(slide.theme) ? slide.theme : undefined,
     }))
     .filter((slide) => slide.lines.length > 0)
     .map((slide, index) => ({

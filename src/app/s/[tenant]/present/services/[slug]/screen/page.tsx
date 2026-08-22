@@ -24,7 +24,10 @@ export default async function ServiceScreenPage({
 
   const rows = toPlanItems(await loadPlanItems(service.id));
   // With media: the sound comes out of this machine now, not the operator's.
-  const items = await presentItems(rows, service.startsAt, true, service.backgroundSrc);
+  const items = await presentItems(rows, service.startsAt, true, service.backgroundSrc, {
+    service: service.slideTheme,
+    church: church.slideTheme,
+  });
 
   return (
     <LiveOutput

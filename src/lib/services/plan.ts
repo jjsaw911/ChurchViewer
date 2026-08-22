@@ -82,6 +82,9 @@ export async function loadPlanItems(serviceId: string) {
       slides: serviceItems.slides,
       mediaUrl: serviceItems.mediaUrl,
       backgroundSrc: serviceItems.backgroundSrc,
+      /** A design pinned to this activity, and one pinned to the song itself. */
+      slideTheme: serviceItems.slideTheme,
+      songSlideTheme: songs.slideTheme,
     })
     .from(serviceItems)
     .leftJoin(songs, eq(songs.id, serviceItems.songId))

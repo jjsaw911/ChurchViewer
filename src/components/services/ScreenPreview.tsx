@@ -4,6 +4,7 @@ import BackgroundLayer from "@/components/services/BackgroundLayer";
 import SlideCanvas from "@/components/services/SlideCanvas";
 import type { Background } from "@/lib/media/background";
 import type { SlidePayload } from "@/lib/songs/types";
+import { themeById, themeForSlide, type SlideTheme } from "@/lib/services/themes";
 
 /**
  * A small picture of what the room will see.
@@ -24,6 +25,7 @@ export default function ScreenPreview({
   picture,
   video,
   size = "thumb",
+  theme,
   className = "",
 }: {
   /** "16:9", "4:3" — as stored on the service. */
@@ -38,9 +40,12 @@ export default function ScreenPreview({
   video: boolean;
   /** A row thumbnail, or the big one that stands in for the screen itself. */
   size?: "thumb" | "full";
+  /** The design this activity is drawn in; the slide may still override it. */
+  theme?: SlideTheme;
   className?: string;
 }) {
   const full = size === "full";
+  const drawn = themeForSlide(slide?.theme, theme ?? themeById(null));
   const [width, height] = aspect.split(":");
   const ratio = `${Number(width) || 16} / ${Number(height) || 9}`;
 
@@ -63,7 +68,7 @@ export default function ScreenPreview({
         <img src={picture} alt="" className="absolute inset-0 h-full w-full object-contain" />
       ) : (
         <>
-          <BackgroundLayer background={background} still />
+          <BackgroundLayer background={background} still scrim={drawn.scrim} />
 
           {slide ? (
             // The projector, shrunk — not a smaller design of the same words.
@@ -72,7 +77,7 @@ export default function ScreenPreview({
             // on Thursday and leaves the room reading two thirds of a sentence
             // on Sunday is worse than no preview at all.
             <div className="absolute inset-0">
-              <SlideCanvas slide={slide} />
+              <SlideCanvas slide={slide} theme={drawn} still />
             </div>
           ) : (
             <div className="absolute inset-0 flex items-center justify-center">

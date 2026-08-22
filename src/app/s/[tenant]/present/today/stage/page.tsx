@@ -29,7 +29,10 @@ export default async function TodayStagePage({
 
   const rows = toPlanItems(await loadPlanItems(service.id));
   // No recording is played here, so there's no reason to sign audio URLs.
-  const items = await presentItems(rows, service.startsAt, false);
+  const items = await presentItems(rows, service.startsAt, false, null, {
+    service: service.slideTheme,
+    church: church.slideTheme,
+  });
 
   return <StageDisplay serviceId={service.id} serviceTitle={service.title} items={items} />;
 }

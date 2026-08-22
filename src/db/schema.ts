@@ -111,6 +111,15 @@ export const churches = pgTable(
      * temporarily off. Renaming the archived church is how you free it.
      */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /**
+     * The church's house style for the words on the screen — a design id from
+     * `src/lib/services/themes.ts`.
+     *
+     * Set here so a new service already looks like this church rather than like
+     * the app. Every level below can depart from it. Empty means the default
+     * design, which is the look the projector had before designs existed.
+     */
+    slideTheme: text("slide_theme"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("churches_slug_key").on(t.slug)],
@@ -274,6 +283,12 @@ export const songs = pgTable(
      * is part of something with its own look.
      */
     backgroundSrc: text("background_src"),
+    /**
+     * A design for this song's words wherever it is sung, for the same reason
+     * its background belongs to it: the hymn wants the hymn design every time,
+     * not once a month when somebody remembers to set it.
+     */
+    slideTheme: text("slide_theme"),
     durationSeconds: integer("duration_seconds").notNull().default(0),
     status: songStatusEnum("status").notNull().default("draft"),
     /**
@@ -535,6 +550,12 @@ export const services = pgTable(
      */
     backgroundSrc: text("background_src"),
     /**
+     * The design for this whole service's words, overriding the church's house
+     * style. A Christmas service departs from the ordinary Sunday and goes back
+     * on its own; empty means follow the church.
+     */
+    slideTheme: text("slide_theme"),
+    /**
      * The shape of the screen this service goes on — "16:9", "4:3". Kept per
      * service rather than per church because a Christmas service in the hall
      * meets a different projector than a Sunday in the building, and the plan is
@@ -663,6 +684,12 @@ export const serviceItems = pgTable(
      * the service is using.
      */
     backgroundSrc: text("background_src"),
+    /**
+     * A design for this activity only, overriding the service's. The reading
+     * can be quiet while the rest of the morning is bold. Empty means whatever
+     * the service is using.
+     */
+    slideTheme: text("slide_theme"),
     /** Who's doing it — "Worship team", "Pastor Alina". */
     owner: text("owner").notNull().default(""),
   },

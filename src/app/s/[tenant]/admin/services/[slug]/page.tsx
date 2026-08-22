@@ -124,6 +124,8 @@ export default async function ServicePlanPage({
             slideSources={sources}
             uploadsEnabled={env.storage.isConfigured}
             screenAspect={service.screenAspect}
+            serviceSlideTheme={service.slideTheme}
+            churchSlideTheme={church.slideTheme}
           />
         </section>
       </SplitPane>
@@ -140,6 +142,7 @@ export default async function ServicePlanPage({
               heldOn: service.heldOn,
               startsAt: service.startsAt,
               backgroundSrc: service.backgroundSrc,
+              slideTheme: service.slideTheme,
               screenAspect: service.screenAspect,
               notes: service.notes,
             }}

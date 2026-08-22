@@ -22,7 +22,10 @@ export default async function RunSheetPage({
   const rows = toPlanItems(await loadPlanItems(service.id));
   const plan = layoutPlan(rows, service.startsAt);
   // Flat, in the order it runs — a worship set immediately followed by its songs.
-  const items = await presentItems(rows, service.startsAt);
+  const items = await presentItems(rows, service.startsAt, true, null, {
+    service: service.slideTheme,
+    church: church.slideTheme,
+  });
 
   return (
     <div className="space-y-8">

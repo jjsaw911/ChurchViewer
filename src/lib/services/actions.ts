@@ -4,9 +4,10 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db/client";
-import { serviceItems, services, songs } from "@/db/schema";
+import { churches, serviceItems, services, songs } from "@/db/schema";
 import { requireChurchAccess } from "@/lib/admin/guard";
 import { isOpenAiConfigured } from "@/lib/ai/openai";
+import { parseClock } from "@/lib/format";
 import { kindFor } from "@/lib/media/service";
 import {
   orderWithDrop,
@@ -17,6 +18,7 @@ import {
 import { isImportable, slidesFromFile } from "@/lib/services/import";
 import { normaliseSlides } from "@/lib/services/slides";
 import { parseTimeOfDay } from "@/lib/services/timeline";
+import { pinnedTheme } from "@/lib/services/themes";
 import { enqueueSongWork } from "@/lib/songs/queue";
 import { createSong } from "@/lib/songs/service";
 import type { SlidePayload } from "@/lib/songs/types";
@@ -91,6 +93,7 @@ export async function saveServiceAction(
     heldOn,
     startsAt,
     backgroundSrc: value(formData, "backgroundSrc") || null,
+    slideTheme: pinnedTheme(value(formData, "slideTheme")),
     screenAspect: ASPECTS.includes(value(formData, "screenAspect"))
       ? value(formData, "screenAspect")
       : "16:9",
@@ -142,6 +145,33 @@ const safeKind = (kind: string): Kind =>
 /** A pinned start, or null for "follows whatever ran before it". */
 const pinnedStart = (input: string): string | null =>
   input && parseTimeOfDay(input) !== null ? input : null;
+
+/** Four hours is past any single item in a service; a negative one isn't a length. */
+const MAX_ITEM_SECONDS = 240 * 60;
+
+const clampSeconds = (seconds: number) =>
+  Math.max(0, Math.min(MAX_ITEM_SECONDS, Math.round(seconds) || 0));
+
+/**
+ * How long an activity runs, from the form.
+ *
+ * The field takes `4:37` as readily as `5`, because a song is the length it is.
+ * Rounding it to the nearest minute used to be invisible and cumulative: the
+ * plan showed `5m`, saving the row wrote 5:00 back, and everything after it
+ * moved by the 23 seconds nobody typed.
+ *
+ * `durationMinutes` is still read so a form rendered before this change, or
+ * left open in another tab, still saves the length it is showing.
+ */
+function durationSecondsFrom(formData: FormData, fallbackSeconds: number): number {
+  const clock = value(formData, "durationClock");
+  if (clock) return clampSeconds(parseClock(clock));
+
+  const legacy = value(formData, "durationMinutes");
+  if (legacy) return clampSeconds(Number(legacy) * 60);
+
+  return fallbackSeconds;
+}
 
 /**
  * The parent an item may hang off: a top-level activity of this service.
@@ -246,7 +276,11 @@ export async function createServiceForDateAction(formData: FormData): Promise<vo
   // The projector doesn't change between Sundays, so neither should this: a
   // new plan starts with whatever the last one was set to.
   const [previous] = await db
-    .select({ screenAspect: services.screenAspect, backgroundSrc: services.backgroundSrc })
+    .select({
+      screenAspect: services.screenAspect,
+      backgroundSrc: services.backgroundSrc,
+      slideTheme: services.slideTheme,
+    })
     .from(services)
     .where(eq(services.churchId, church.id))
     .orderBy(desc(services.heldOn))
@@ -260,6 +294,9 @@ export async function createServiceForDateAction(formData: FormData): Promise<vo
     startsAt: value(formData, "startsAt") || "10:00",
     screenAspect: previous?.screenAspect ?? "16:9",
     backgroundSrc: previous?.backgroundSrc ?? null,
+    // Null is meaningful here, not missing: it means follow the church's house
+    // style, which is the right thing for a church that has set one.
+    slideTheme: previous?.slideTheme ?? null,
   });
 
   revalidatePath(`/s/${tenant}`, "layout");
@@ -289,7 +326,7 @@ export async function addServiceItemAction(formData: FormData): Promise<void> {
 
   const parentId = await topLevelParent(service.id, value(formData, "parentId"));
   const kind = safeKind(value(formData, "kind"));
-  const durationMinutes = Number(value(formData, "durationMinutes")) || 5;
+  const durationSeconds = durationSecondsFrom(formData, 5 * 60);
 
   let songId = kind === "song" ? value(formData, "songId") || null : null;
   let songTitle = "";
@@ -337,8 +374,9 @@ export async function addServiceItemAction(formData: FormData): Promise<void> {
     parentId,
     kind,
     title: value(formData, "title") || songTitle || defaultTitle(kind),
-    durationSeconds: Math.max(0, Math.round(durationMinutes * 60)),
+    durationSeconds,
     startsAt: pinnedStart(value(formData, "startsAt")),
+    slideTheme: pinnedTheme(value(formData, "slideTheme")),
     owner: value(formData, "owner"),
     songId,
     mediaUrl: value(formData, "mediaUrl") || null,
@@ -410,7 +448,7 @@ export async function updateServiceItemAction(formData: FormData): Promise<void>
   const service = await ownedService(church.id, serviceId);
   if (!service) redirect("/admin/services");
 
-  const durationMinutes = Number(value(formData, "durationMinutes"));
+  const durationSeconds = durationSecondsFrom(formData, 0);
   const kind = safeKind(value(formData, "kind"));
   const songId = value(formData, "songId") || null;
 
@@ -421,10 +459,11 @@ export async function updateServiceItemAction(formData: FormData): Promise<void>
       title: value(formData, "title"),
       owner: value(formData, "owner"),
       notes: value(formData, "notes"),
-      durationSeconds: Math.max(0, Math.round((durationMinutes || 0) * 60)),
+      durationSeconds,
       // Clearing the field un-pins it: the item goes back to starting when the
       // one before it ends, which is what most of a running order should do.
       startsAt: pinnedStart(value(formData, "startsAt")),
+      slideTheme: pinnedTheme(value(formData, "slideTheme")),
       // A song link only means anything on a song item; changing the kind away
       // from "song" clears it rather than leaving a dangling reference.
       songId: kind === "song" ? songId : null,
@@ -582,20 +621,18 @@ export async function setItemDurationAction(input: {
   tenant: string;
   serviceId: string;
   itemId: string;
-  minutes: number;
+  seconds: number;
 }): Promise<{ ok: boolean; error?: string }> {
   const { church } = await requireChurchAccess(input.tenant);
 
   const service = await ownedService(church.id, input.serviceId);
   if (!service) return { ok: false, error: "That service no longer exists." };
 
-  // Four hours is past any single item in a service and well past a drag that
-  // meant anything; a negative one isn't a length at all.
-  const minutes = Math.min(240, Math.max(0, Math.round(input.minutes)));
+  const seconds = clampSeconds(input.seconds);
 
   const [saved] = await db
     .update(serviceItems)
-    .set({ durationSeconds: minutes * 60 })
+    .set({ durationSeconds: seconds })
     .where(and(eq(serviceItems.id, input.itemId), eq(serviceItems.serviceId, service.id)))
     .returning({ id: serviceItems.id });
 
@@ -778,4 +815,25 @@ export async function deleteServiceAction(formData: FormData): Promise<void> {
 
   revalidatePath(`/s/${tenant}`, "layout");
   redirect("/admin/services");
+}
+
+/**
+ * The church's house style: the design every service starts from.
+ *
+ * Church-scoped rather than platform admin, because how the words look on the
+ * wall on Sunday is the church's own decision and not something to file a
+ * request for. A service can still depart from it, and so can one activity, and
+ * so can a single slide.
+ */
+export async function setChurchSlideThemeAction(formData: FormData): Promise<void> {
+  const tenant = value(formData, "tenant");
+  const { church } = await requireChurchAccess(tenant);
+
+  await db
+    .update(churches)
+    .set({ slideTheme: pinnedTheme(value(formData, "slideTheme")) })
+    .where(eq(churches.id, church.id));
+
+  // Every plan and every screen reads this, so the whole tenant is stale.
+  revalidatePath(`/s/${tenant}`, "layout");
 }
