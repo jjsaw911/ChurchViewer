@@ -42,6 +42,15 @@ public class MainActivity extends Activity {
     /** Whatever service the church is on — the same address the projector uses. */
     private static final String RUN_PATH = "/present/today";
     private static final String PLANS_PATH = "/admin/services";
+    /**
+     * The songs for the Sundays coming up, to practise from during the week.
+     *
+     * A page rather than a second app, and a page rather than a native list:
+     * it downloads the recordings into the browser's own storage and plays them
+     * with no signal, which is the whole job. The iPhone app carries the same
+     * thing as a mode; this is the same idea with far less code.
+     */
+    private static final String SONGS_PATH = "/practice";
 
     private WebView web;
     private SharedPreferences settings;
@@ -69,6 +78,9 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        // What lets the songs page keep its recordings: they go into the web
+        // view's own storage, and without this it has none to put them in.
+        web.getSettings().setDatabaseEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient());
         // The page tells the app what is on the screen; the buttons draw it.
@@ -133,6 +145,10 @@ public class MainActivity extends Activity {
 
         blankButton = key("▢", "Blank", v -> press("b"));
         bar.addView(blankButton);
+
+        // Out of the service and into the week. The same button the iPhone app
+        // has, in the same place, going to the same page.
+        bar.addView(key("♪", "Songs", v -> web.loadUrl(address(SONGS_PATH))));
 
         return bar;
     }

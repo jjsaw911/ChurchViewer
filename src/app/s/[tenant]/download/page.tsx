@@ -146,10 +146,16 @@ export default async function DownloadPage({ params }: PageProps<"/s/[tenant]/do
       </section>
 
       <section className="space-y-4 border-t border-stone-200 pt-6 dark:border-stone-800">
-        <h2 className="text-xl font-semibold">The remote</h2>
+        <h2 className="text-xl font-semibold">The remote, and the songs</h2>
         <p className="text-stone-700 dark:text-stone-300">
           What the person running the service holds. The buttons are big enough to hit in
           a dark room without looking, and the screen won&rsquo;t sleep during a song.
+        </p>
+        <p className="text-stone-700 dark:text-stone-300">
+          The same app carries the week&rsquo;s songs. Tap <strong>Songs</strong> and it
+          shows the Sundays coming up; download a set and it plays with no signal at all
+          &mdash; which is what a musician learning their part on a Thursday actually
+          needs. One app, because it is usually one person.
         </p>
 
         <div className="flex flex-wrap gap-3">
@@ -171,6 +177,18 @@ export default async function DownloadPage({ params }: PageProps<"/s/[tenant]/do
             </a>
           ) : null}
         </div>
+
+        <p className="text-sm text-stone-600 dark:text-stone-400">
+          Only after the songs? They work in a browser with nothing installed &mdash;{" "}
+          <a
+            href="/practice"
+            className="font-medium text-amber-700 hover:underline dark:text-amber-500"
+          >
+            open them here
+          </a>{" "}
+          and use &ldquo;Add to Home Screen&rdquo;. That gets an icon and the same
+          offline downloads, on any phone.
+        </p>
 
         {androidReady ? (
           <p className="text-sm text-stone-500">
