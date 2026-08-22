@@ -13,11 +13,17 @@ enum Api {
         case notSignedIn
         case message(String)
         case offline
+        /// The church's site answered, but knows nothing about the player.
+        case serverTooOld
 
         var errorDescription: String? {
             switch self {
             case .notSignedIn: "Signed out — sign in again."
             case .offline: "No connection."
+            case .serverTooOld:
+                "This church's site hasn't been updated for the player yet, so there's "
+                    + "nothing here to sign in to. Whoever looks after it needs to deploy "
+                    + "the latest version."
             case .message(let text): text
             }
         }
@@ -48,9 +54,21 @@ enum Api {
 
         guard let http = response as? HTTPURLResponse else { throw Failure.message("No answer.") }
         if http.statusCode == 401 { throw Failure.notSignedIn }
+
+        // A 404 from a site that is plainly there means the routes are missing,
+        // not that the password was wrong. Saying "that didn't work" to somebody
+        // typing a correct password sends them round in circles — as it did.
+        if http.statusCode == 404 { throw Failure.serverTooOld }
+
         guard (200..<300).contains(http.statusCode) else {
             throw Failure.message(decodedError(data) ?? "That didn't work.")
         }
+
+        // The routes answer JSON. HTML here is a page where an answer should be,
+        // which is the same story: this site doesn't have the player.
+        let kind = http.value(forHTTPHeaderField: "Content-Type") ?? ""
+        guard kind.contains("json") else { throw Failure.serverTooOld }
+
         return data
     }
 
