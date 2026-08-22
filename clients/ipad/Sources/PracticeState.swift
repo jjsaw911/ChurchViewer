@@ -74,6 +74,9 @@ final class AppState: ObservableObject {
 
         do {
             account = try await Api.signIn(church: church, email: email, password: password)
+            // The run sheet is the same church and the same session; signing in
+            // here should not leave the other half asking.
+            await Session.publishToWebView()
             await load()
         } catch {
             problem = error.localizedDescription
@@ -82,6 +85,9 @@ final class AppState: ObservableObject {
 
     func signOut() async {
         await Api.signOut(church: church)
+        // The server has dropped the session row, so a copy left in the web
+        // view would be a remote that looks signed in and isn't.
+        await Session.clearEverywhere()
         account = nil
         plans = []
     }

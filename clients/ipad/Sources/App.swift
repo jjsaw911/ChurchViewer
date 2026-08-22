@@ -74,6 +74,19 @@ private struct PracticeRoot: View {
     @EnvironmentObject private var practice: AppState
 
     var body: some View {
+        content
+            // Whoever signed in on the run sheet is signed in here. Run on the
+            // way into Songs rather than once at launch, because the usual
+            // order is: open the remote, sign in there, then come looking for
+            // the songs.
+            .task(id: practice.church) {
+                await Session.adoptFromWebView()
+                if practice.account == nil { await practice.restore() }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if practice.church.isEmpty {
             VStack(spacing: 16) {
                 Text("Which church?").font(.title2.weight(.semibold))
