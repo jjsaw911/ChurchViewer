@@ -16,6 +16,8 @@ final class Player: NSObject, ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var progress: Double = 0
     @Published private(set) var duration: Double = 0
+    /// Set when a song failed to start, for whoever is staring at a silent phone.
+    @Published var problem: String?
 
     private var player: AVPlayer?
     private var queue: [Song] = []
@@ -48,16 +50,26 @@ final class Player: NSObject, ObservableObject {
         guard let source = source(for: song) else { return }
 
         stopTicking()
-        let item = AVPlayerItem(url: source)
-        player = AVPlayer(playerItem: item)
+        player = AVPlayer(playerItem: playerItem(for: source))
         current = song
         duration = Double(song.durationSeconds)
         progress = 0
+        problem = nil
+
+        guard let item = player?.currentItem else { return }
 
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(reachedEnd),
             name: .AVPlayerItemDidPlayToEndTime,
+            object: item
+        )
+        // A song that fails to load should say so. Silence looks identical to
+        // a song that is simply quiet, and somebody will sit waiting for it.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(failedToPlay),
+            name: .AVPlayerItemFailedToPlayToEndTime,
             object: item
         )
 
@@ -67,9 +79,26 @@ final class Player: NSObject, ObservableObject {
         describeToTheSystem()
     }
 
+    /**
+     One song, ready to play.
+
+     A file off the phone needs nothing. A stream needs the session cookie
+     handed to it by name: `AVURLAsset` does not read `HTTPCookieStorage` the
+     way `URLSession` does, so without this the recording is fetched with no
+     session at all, the server answers 404 to a request it cannot place, and
+     the song simply never starts.
+     */
+    private func playerItem(for source: URL) -> AVPlayerItem {
+        guard !source.isFileURL else { return AVPlayerItem(url: source) }
+
+        let cookies = HTTPCookieStorage.shared.cookies(for: source) ?? []
+        let asset = AVURLAsset(url: source, options: [AVURLAssetHTTPCookiesKey: cookies])
+        return AVPlayerItem(asset: asset)
+    }
+
     /// The copy on the phone if there is one, the church's address if not.
     private func source(for song: Song) -> URL? {
-        if let downloads, downloads.has(song.id) { return downloads.file(for: song.id) }
+        if let downloads, let local = downloads.file(for: song.id) { return local }
         return Api.audioURL(church: church, songId: song.id)
     }
 
@@ -123,6 +152,11 @@ final class Player: NSObject, ObservableObject {
     }
 
     @objc private func reachedEnd() { step(1) }
+
+    @objc private func failedToPlay() {
+        isPlaying = false
+        problem = "That recording wouldn't play. If it isn't downloaded yet, try downloading it."
+    }
 
     private func startTicking() {
         ticker = player?.addPeriodicTimeObserver(

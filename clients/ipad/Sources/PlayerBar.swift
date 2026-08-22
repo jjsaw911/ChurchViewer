@@ -11,6 +11,13 @@ struct PlayerBar: View {
     var body: some View {
         if let song = player.current {
             VStack(spacing: 6) {
+                if let problem = player.problem {
+                    Text(problem)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
                 ProgressView(value: min(player.progress, max(player.duration, 1)),
                              total: max(player.duration, 1))
                     .progressViewStyle(.linear)

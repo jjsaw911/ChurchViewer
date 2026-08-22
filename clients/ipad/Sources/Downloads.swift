@@ -31,17 +31,47 @@ final class Downloads: ObservableObject {
         rescan()
     }
 
-    func file(for songId: String) -> URL {
-        folder.appending(path: "\(songId).audio")
+    /**
+     Where a song's recording is, if it is here.
+
+     The extension matters and is not decoration: AVFoundation picks its
+     decoder from it, and a perfectly good MP3 saved as `.audio` is one it
+     refuses to open. So the name carries the type the server sent, and finding
+     a song again means looking for `<id>.<anything>`.
+     */
+    func file(for songId: String) -> URL? {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path())) ?? []
+        guard let name = names.first(where: { $0.hasPrefix("\(songId).") }) else { return nil }
+        return folder.appending(path: name)
+    }
+
+    /// The usual suspects, and mp3 when the server doesn't say.
+    private func fileExtension(for mime: String?) -> String {
+        switch (mime ?? "").split(separator: ";").first?.trimmingCharacters(in: .whitespaces) {
+        case "audio/mp4", "audio/x-m4a", "audio/aac": "m4a"
+        case "audio/wav", "audio/x-wav": "wav"
+        case "audio/ogg": "ogg"
+        default: "mp3"
+        }
     }
 
     func has(_ songId: String) -> Bool { held.contains(songId) }
 
     private func rescan() {
+        // Anything saved by an older build under the meaningless `.audio` name
+        // is renamed rather than re-downloaded. It was always a real recording;
+        // only the name stopped it playing.
+        let existing = (try? FileManager.default.contentsOfDirectory(atPath: folder.path())) ?? []
+        for name in existing where name.hasSuffix(".audio") {
+            let id = String(name.dropLast(".audio".count))
+            try? FileManager.default.moveItem(
+                at: folder.appending(path: name),
+                to: folder.appending(path: "\(id).mp3")
+            )
+        }
+
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path())) ?? []
-        held = Set(names.compactMap { name in
-            name.hasSuffix(".audio") ? String(name.dropLast(".audio".count)) : nil
-        })
+        held = Set(names.compactMap { $0.split(separator: ".").first.map(String.init) })
     }
 
     /// Fetch one recording and keep it. Already-held songs cost nothing.
@@ -59,19 +89,21 @@ final class Downloads: ObservableObject {
                 (200..<300).contains(http.statusCode)
             else { return }
 
-            let destination = file(for: song.id)
-            try? FileManager.default.removeItem(at: destination)
+            let destination = folder.appending(
+                path: "\(song.id).\(fileExtension(for: http.value(forHTTPHeaderField: "Content-Type")))"
+            )
+            if let stale = file(for: song.id) { try? FileManager.default.removeItem(at: stale) }
             try FileManager.default.moveItem(at: temporary, to: destination)
             held.insert(song.id)
         } catch {
             // Left absent rather than half-written: the row goes back to
             // offering a download, which is the truth.
-            try? FileManager.default.removeItem(at: file(for: song.id))
+            if let half = file(for: song.id) { try? FileManager.default.removeItem(at: half) }
         }
     }
 
     func remove(_ songId: String) {
-        try? FileManager.default.removeItem(at: file(for: songId))
+        if let there = file(for: songId) { try? FileManager.default.removeItem(at: there) }
         held.remove(songId)
     }
 

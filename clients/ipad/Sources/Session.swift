@@ -13,6 +13,10 @@ import WebKit
 /// on, the other is signed in too. Nothing is stored anywhere new — this only
 /// moves a cookie the app already holds from one of Apple's stores to the
 /// other.
+/// Main actor throughout: `WKWebsiteDataStore.default()` may only be touched on
+/// the main thread, and a `nonisolated async` function hops straight off it —
+/// which is a crash inside WebKit's own initialisation, not a warning.
+@MainActor
 enum Session {
     /// The name the server issues — see `SESSION_COOKIE` in `src/lib/auth/session.ts`.
     static let cookieName = "cv_session"
