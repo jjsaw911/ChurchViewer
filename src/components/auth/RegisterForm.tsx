@@ -3,9 +3,8 @@
 import { useActionState, useState } from "react";
 import { registerAction, type FormState } from "@/lib/auth/actions";
 import { slugify } from "@/lib/tenant";
+import { field, focusRing } from "@/components/ui/marketing";
 
-const field =
-  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-base focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-900";
 
 type Props = {
   /** When someone is already signed in we only need the church details. */
@@ -137,7 +136,7 @@ export default function RegisterForm({ needsAccount, rootDomain }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-lg bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
+        className={`w-full rounded-lg bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60 ${focusRing}`}
       >
         {pending ? "Creating…" : "Create the site"}
       </button>

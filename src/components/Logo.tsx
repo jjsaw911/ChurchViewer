@@ -11,12 +11,12 @@ export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
     <svg viewBox="0 0 128 128" aria-hidden className={className}>
       <defs>
         <linearGradient id="cv-frame" x1="14" y1="96" x2="114" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#4F7BFB" />
-          <stop offset="1" stopColor="#A855F7" />
+          <stop offset="0" stopColor="#F59E0B" />
+          <stop offset="1" stopColor="#FCD34D" />
         </linearGradient>
         <radialGradient id="cv-glow" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#6C8BFF" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#6C8BFF" stopOpacity="0" />
+          <stop offset="0" stopColor="#F59E0B" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#F59E0B" stopOpacity="0" />
         </radialGradient>
       </defs>
 
@@ -53,7 +53,7 @@ export default function Logo({
       <span className="leading-tight">
         <span className="block text-lg font-semibold tracking-tight">
           church
-          <span className="bg-gradient-to-r from-[#4F7BFB] to-[#A855F7] bg-clip-text text-transparent">
+          <span className="bg-gradient-to-r from-[#F59E0B] to-[#FCD34D] bg-clip-text text-transparent">
             viewer
           </span>
         </span>

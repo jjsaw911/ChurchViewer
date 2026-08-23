@@ -1,13 +1,161 @@
 @import "tailwindcss";
 
+/*
+ * The colours, in three layers, because Tailwind v4 takes one value per token
+ * and `@theme` cannot be nested in a media query. Custom properties hold the
+ * pairs, `@theme inline` names them, and the media query below swaps them at
+ * runtime. `inline` is load-bearing: without it the light value is baked in at
+ * build time and dark mode dies silently, still passing lint and typecheck.
+ *
+ * Two families. The stone ones follow the theme, as everything here always
+ * has. The `wall` ones do not: a wall is the ground a projector throws light
+ * at, and it is dark at eleven in the morning in a bright hall as much as it
+ * is at night. The marketing masthead, the hero and the foot stand on it, so
+ * that the mark — drawn on #0e1117 to begin with — is on its own ground rather
+ * than pasted onto someone else's.
+ *
+ * On a wall ground the accent is always `on-wall-accent`. Never `accent`:
+ * amber-700 on #0e1117 is 3.3:1, which fails text contrast.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* The wall, and what reads on it. Same in both themes, on purpose. */
+  --cv-wall: #0e1117;
+  --cv-wall-edge: #232b3e;
+  --cv-on-wall: #f5f5f4;
+  --cv-on-wall-muted: #a8a29e;
+  --cv-on-wall-accent: #f59e0b;
+
+  /* Stone ground, following the theme. */
+  --cv-muted: #57534e;
+  --cv-accent: #b45309;
+  --cv-ring: #b45309;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cv-muted: #a8a29e;
+    --cv-accent: #f59e0b;
+    --cv-ring: #fbbf24;
+  }
+}
+
 @theme inline {
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     Arial, sans-serif;
+
+  /*
+   * The display voice, and the whole answer to "no web font". Byte for byte
+   * the SERIF stack in `themes.ts` that the Quiet and Hymn designs already draw
+   * with, so a heading on the marketing page and the words on the wall are the
+   * same typeface — installed everywhere, downloaded nowhere. There is no font
+   * file in this repo and no `@font-face` anywhere, which is what keeps the
+   * projector's offline guarantee structural rather than remembered.
+   */
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+
+  --color-wall: var(--cv-wall);
+  --color-wall-edge: var(--cv-wall-edge);
+  --color-on-wall: var(--cv-on-wall);
+  --color-on-wall-muted: var(--cv-on-wall-muted);
+  --color-on-wall-accent: var(--cv-on-wall-accent);
+
+  --color-muted: var(--cv-muted);
+  --color-accent: var(--cv-accent);
+  --color-ring: var(--cv-ring);
 }
 
 body {
   font-family: var(--font-sans);
+}
+
+@layer components {
+  /*
+   * The marketing measure, as a grid rather than a centred box.
+   *
+   * A section that wants the full width asks for it with `cv-bleed` and gets
+   * it, instead of reaching for the negative margin that gives a scrolling
+   * page a horizontal wobble on a phone. Everything else lands in the middle
+   * column without knowing the grid is there, so the eight pages that already
+   * carry their own `max-w-md` keep the measure they had.
+   */
+  .cv-well {
+    --cv-gutter: 1rem;
+    display: grid;
+    grid-template-columns:
+      [full-start] minmax(var(--cv-gutter), 1fr)
+      [content-start] min(72rem, 100% - (var(--cv-gutter) * 2)) [content-end]
+      minmax(var(--cv-gutter), 1fr) [full-end];
+    padding-block: 3rem;
+  }
+
+  .cv-well > * {
+    grid-column: content;
+    /*
+     * Both of these are about the same bug, and it is a subtle one.
+     *
+     * Every page in this route group centres itself with `mx-auto`, and an
+     * auto inline margin on a grid item makes the item size itself to its
+     * content rather than to its track. On /support that content is a cost
+     * table 32rem wide at its narrowest, so the item took 514px inside a 343px
+     * column and dragged every paragraph beside it out with it — a page that
+     * scrolled sideways on a phone, with the table's own `overflow-x-auto`
+     * wrapper never getting the chance to do its job.
+     *
+     * `width: 100%` puts the item back on the track; `min-width: 0` lets what
+     * is inside it shrink and scroll instead of pushing. A child that sets its
+     * own width still wins — utilities are a later layer than this one.
+     */
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cv-well > .cv-bleed {
+    grid-column: full;
+  }
+
+  /*
+   * A page that opens or closes on a full-width band should meet the masthead
+   * and the foot directly, with no pale strip between. Where `:has()` is not
+   * supported the band simply keeps its air — looser, never broken.
+   */
+  .cv-well:has(> .cv-bleed:first-child) {
+    padding-block-start: 0;
+  }
+
+  .cv-well:has(> .cv-bleed:last-child) {
+    padding-block-end: 0;
+  }
+
+  @media (width >= 40rem) {
+    .cv-well {
+      --cv-gutter: 1.5rem;
+    }
+  }
+
+  /*
+   * The box the demonstration projector is drawn in.
+   *
+   * `SlideCanvas` measures itself in `cqw`, so the box has to be a size
+   * container or the words have nothing to be a percentage of. The font-size
+   * is inherited only where container units are unsupported — an invalid
+   * inline declaration is dropped, and the slide would otherwise fall back to
+   * 16px in a box six hundred pixels wide.
+   */
+  .cv-stage {
+    container-type: size;
+    font-size: clamp(0.95rem, 3.4vw, 2.1rem);
+  }
+}
+
+@supports not (container-type: size) {
+  /* `paddingInline: 6cqw` drops out with everything else, so the words would
+     sit against the edge of the box. */
+  .cv-stage {
+    padding: 5% 6%;
+  }
 }
 
 /*
@@ -233,6 +381,10 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   [style*="cv-slide-"],
+  /* The drift is set inline as well as by class, and naming only the class
+     would leave the guarantee resting on the fact that the same branch
+     happens to add both. */
+  [style*="cv-backdrop-drift"],
   .cv-drift,
   .cv-motion::before,
   .cv-motion::after {

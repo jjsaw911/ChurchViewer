@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" role="img" aria-label="ChurchViewer — present worship, inspire people">
   <defs>
     <linearGradient id="frame" x1="46" y1="164" x2="146" y2="100" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#4F7BFB" />
-      <stop offset="1" stop-color="#A855F7" />
+      <stop offset="0" stop-color="#F59E0B" />
+      <stop offset="1" stop-color="#FCD34D" />
     </linearGradient>
     <linearGradient id="word" x1="356" y1="0" x2="560" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#6C8BFF" />
-      <stop offset="1" stop-color="#A855F7" />
+      <stop offset="0" stop-color="#F59E0B" />
+      <stop offset="1" stop-color="#FCD34D" />
     </linearGradient>
     <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#6C8BFF" stop-opacity="0.55" />
-      <stop offset="1" stop-color="#6C8BFF" stop-opacity="0" />
+      <stop offset="0" stop-color="#F59E0B" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#F59E0B" stop-opacity="0" />
     </radialGradient>
   </defs>
 
