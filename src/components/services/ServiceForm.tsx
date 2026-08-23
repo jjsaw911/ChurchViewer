@@ -111,8 +111,9 @@ export default function ServiceForm({
         accept="image/*,video/*"
         kinds={["image", "video"]}
         colours
+        motion
         uploadsEnabled={uploadsEnabled}
-        hint="Sits behind the words for the whole service: a picture, a video that loops silently, or a colour. Anything busy or bright makes lyrics hard to read from the back — the screen darkens it, but a quiet background still wins. Leave it empty for black."
+        hint="Sits behind the words for the whole service: a picture, a video that loops silently, a colour, or one of the moving backgrounds. Anything busy or bright makes lyrics hard to read from the back — the screen darkens it, but a quiet background still wins. Leave it empty for black."
       />
 
       <div className="space-y-1.5">

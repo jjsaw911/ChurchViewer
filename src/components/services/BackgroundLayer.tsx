@@ -5,11 +5,13 @@ import type { Background } from "@/lib/media/background";
 /**
  * Whatever is behind the words, drawn the same way everywhere.
  *
- * A photograph, a loop, or a colour — and over all three, a scrim. That layer
- * is not decoration: a picture is rarely dark enough on its own, and a line
- * nobody at the back can read is worse than no picture at all. It is skipped
- * for a plain colour, because somebody choosing a colour has already chosen how
- * dark they want it.
+ * A photograph, a loop, a colour, or a drawn motion background — and over the
+ * first two, a scrim. That layer is not decoration: a picture is rarely dark
+ * enough on its own, and a line nobody at the back can read is worse than no
+ * picture at all. It is skipped for a colour and for a motion background,
+ * because both of those came from a list somebody here chose the darkness of.
+ * Scrimming them again would only make a set already designed to sit behind
+ * words darker than it needs to be.
  *
  * Used by the projector and by every preview of it, from the same file, so that
  * what the planner shows on Thursday is what the room sees on Sunday.
@@ -35,7 +37,7 @@ export default function BackgroundLayer({
 
   // A still is a thumbnail: it neither plays nor moves, whatever the design says.
   const moving = drift && !still;
-  const motion = moving
+  const driftStyle = moving
     ? { animation: "cv-backdrop-drift 28s ease-in-out infinite alternate" }
     : null;
 
@@ -44,6 +46,18 @@ export default function BackgroundLayer({
       <div
         className="pointer-events-none absolute inset-0"
         style={{ background: background.css }}
+      />
+    );
+  }
+
+  if (background.kind === "motion") {
+    // The id has already been checked against the catalogue by `motionIn`, so
+    // there is nothing here but a class name that is known to exist.
+    return (
+      <div
+        className={`pointer-events-none cv-motion cv-motion-${background.id} ${
+          still ? "cv-motion-still" : ""
+        }`}
       />
     );
   }
@@ -62,7 +76,7 @@ export default function BackgroundLayer({
           autoPlay={!still}
           preload={still ? "metadata" : "auto"}
           playsInline
-          style={motion ?? undefined}
+          style={driftStyle ?? undefined}
           className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
             moving ? "cv-drift" : ""
           }`}
@@ -72,7 +86,7 @@ export default function BackgroundLayer({
         <img
           src={background.url}
           alt=""
-          style={motion ?? undefined}
+          style={driftStyle ?? undefined}
           className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
             moving ? "cv-drift" : ""
           }`}

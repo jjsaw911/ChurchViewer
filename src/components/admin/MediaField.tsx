@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { colourCss, colourLocation, coloursIn } from "@/lib/media/colour";
+import { MOTION_BACKGROUNDS, motionIn, motionLocation } from "@/lib/media/motion";
 import FileDrop from "@/components/media/FileDrop";
 import MediaPicker from "@/components/media/MediaPicker";
 import type { MediaKind } from "@/lib/media/service";
@@ -40,6 +41,16 @@ type Props = {
    * is a silly thing to ask of anybody.
    */
   colours?: boolean;
+  /**
+   * Offer the drawn motion backgrounds as well.
+   *
+   * Same places as `colours`, and for a neighbouring reason. Every other
+   * presentation program has moving backgrounds, and getting one in here
+   * otherwise means buying a pack and uploading a film — which is a lot to ask
+   * of a church that just doesn't want the wall to look dead behind the first
+   * song.
+   */
+  motion?: boolean;
 };
 
 /**
@@ -62,6 +73,7 @@ export default function MediaField({
   required,
   kinds,
   colours = false,
+  motion = false,
 }: Props) {
   const [location, setLocation] = useState(defaultValue ?? "");
   const [chosen, setChosen] = useState<string | null>(null);
@@ -71,6 +83,7 @@ export default function MediaField({
 
   const isUpload = location.startsWith("gcs:");
   const chosenColours = coloursIn(location);
+  const chosenMotion = motionIn(location);
 
   async function upload(file: File) {
     setError(null);
@@ -94,7 +107,26 @@ export default function MediaField({
 
       <input type="hidden" name={name} value={location} />
 
-      {colours && chosenColours.length > 0 ? (
+      {motion && chosenMotion ? (
+        <div className="flex items-center gap-3 rounded-lg border border-stone-300 px-3 py-2 text-sm dark:border-stone-700">
+          <span
+            aria-hidden
+            className="relative h-8 w-14 shrink-0 overflow-hidden rounded border border-stone-300 dark:border-stone-700"
+          >
+            <span className={`cv-motion cv-motion-${chosenMotion.id}`} />
+          </span>
+          <span className="flex-1 truncate text-stone-600 dark:text-stone-400">
+            Moving · {chosenMotion.name}
+          </span>
+          <button
+            type="button"
+            onClick={() => setLocation("")}
+            className="font-medium text-amber-700 hover:underline dark:text-amber-500"
+          >
+            Replace
+          </button>
+        </div>
+      ) : colours && chosenColours.length > 0 ? (
         <div className="flex items-center gap-3 rounded-lg border border-stone-300 px-3 py-2 text-sm dark:border-stone-700">
           <span
             aria-hidden
@@ -209,6 +241,28 @@ export default function MediaField({
               className="h-7 w-9 cursor-pointer rounded border border-stone-300 bg-transparent p-0.5 dark:border-stone-700"
             />
           </label>
+        </div>
+      ) : null}
+
+      {motion ? (
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <span className="text-xs text-stone-500">Or one that moves:</span>
+
+          {/* These animate in the picker, small. It is the only honest way to
+              choose one — a still frame of a motion background tells you
+              nothing about the thing you are actually picking. */}
+          {MOTION_BACKGROUNDS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              title={`${option.name} — ${option.note}`}
+              aria-label={option.name}
+              onClick={() => setLocation(motionLocation(option.id))}
+              className="relative h-7 w-9 overflow-hidden rounded border border-stone-300 hover:ring-2 hover:ring-amber-400 dark:border-stone-700"
+            >
+              <span className={`cv-motion cv-motion-${option.id}`} />
+            </button>
+          ))}
         </div>
       ) : null}
 

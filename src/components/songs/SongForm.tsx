@@ -120,6 +120,7 @@ export default function SongForm({
         accept="image/*,video/*"
         kinds={["image", "video"]}
         colours
+        motion
         uploadsEnabled={uploadsEnabled}
         hint="Shown behind this song's lyrics every time it's sung, so it only has to be chosen once. A plan can still override it for one Sunday, and the service's own background is used when this is empty. The screen darkens whatever is here, but a quiet picture still reads better from the back than a busy one."
       />

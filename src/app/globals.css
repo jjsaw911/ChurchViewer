@@ -50,9 +50,192 @@ body {
   }
 }
 
+/*
+ * Motion backgrounds, drawn rather than filmed.
+ *
+ * Each design is one element: its own background is the base, and its two
+ * pseudo-elements are the light that moves over it. Two layers is the budget,
+ * and it is deliberate — the machine wired to the projector is routinely the
+ * oldest one in the building, and it is already decoding a slide transition
+ * every time somebody presses next. Only `transform` and `opacity` are
+ * animated, so the compositor does this and the main thread stays free for the
+ * thing the room is actually watching.
+ *
+ * The ids here are the ids in `lib/media/motion.ts`. A rule missing from this
+ * file is a background that resolves, passes every check, and draws nothing;
+ * `motion.test.ts` reads this stylesheet to make sure that can't happen
+ * quietly.
+ */
+.cv-motion {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.cv-motion::before,
+.cv-motion::after {
+  content: "";
+  position: absolute;
+  /*
+   * Oversized, so a layer that drifts or turns never brings its own edge into
+   * the frame. A projector finds the corner you forgot about.
+   */
+  inset: -35%;
+  will-change: transform;
+}
+
+.cv-motion-aurora {
+  background: linear-gradient(180deg, #04070f 0%, #071426 55%, #03060e 100%);
+}
+.cv-motion-aurora::before {
+  background: radial-gradient(58% 44% at 32% 34%, rgba(34, 197, 164, 0.3), transparent 70%);
+  animation: cv-motion-veil-a 34s ease-in-out infinite alternate;
+}
+.cv-motion-aurora::after {
+  background: radial-gradient(54% 40% at 68% 62%, rgba(59, 130, 246, 0.26), transparent 72%);
+  animation: cv-motion-veil-b 46s ease-in-out infinite alternate;
+}
+
+.cv-motion-embers {
+  background: linear-gradient(180deg, #0d0705 0%, #1a0c06 62%, #060302 100%);
+}
+.cv-motion-embers::before {
+  background: radial-gradient(52% 42% at 50% 92%, rgba(217, 119, 6, 0.32), transparent 72%);
+  animation: cv-motion-veil-a 30s ease-in-out infinite alternate;
+}
+.cv-motion-embers::after {
+  background: radial-gradient(44% 36% at 24% 82%, rgba(180, 60, 20, 0.26), transparent 70%);
+  animation: cv-motion-veil-b 44s ease-in-out infinite alternate;
+}
+
+.cv-motion-tide {
+  background: linear-gradient(180deg, #030a14 0%, #06182c 68%, #02060b 100%);
+}
+.cv-motion-tide::before {
+  background: linear-gradient(100deg, transparent 22%, rgba(56, 140, 200, 0.22) 50%, transparent 78%);
+  animation: cv-motion-sweep 38s ease-in-out infinite alternate;
+}
+.cv-motion-tide::after {
+  background: linear-gradient(80deg, transparent 26%, rgba(20, 90, 140, 0.2) 54%, transparent 84%);
+  animation: cv-motion-sweep 56s ease-in-out infinite alternate-reverse;
+}
+
+.cv-motion-nebula {
+  background: linear-gradient(160deg, #0a0512 0%, #1b0f2a 60%, #050209 100%);
+}
+.cv-motion-nebula::before {
+  background: radial-gradient(46% 40% at 38% 42%, rgba(147, 91, 216, 0.28), transparent 70%);
+  animation: cv-motion-turn 96s linear infinite;
+}
+.cv-motion-nebula::after {
+  background: radial-gradient(42% 36% at 64% 58%, rgba(196, 82, 150, 0.2), transparent 72%);
+  animation: cv-motion-turn 132s linear infinite reverse;
+}
+
+.cv-motion-rays {
+  background: linear-gradient(180deg, #08090b 0%, #14171c 66%, #050607 100%);
+}
+.cv-motion-rays::before {
+  /*
+   * Wide and faint on purpose. Thin bright stripes moiré against a projector's
+   * pixel grid and crawl, and that shimmer is the one artefact a room notices
+   * without being able to say what is wrong.
+   */
+  background: repeating-linear-gradient(
+    74deg,
+    transparent 0 3%,
+    rgba(255, 255, 255, 0.045) 7%,
+    transparent 11% 19%
+  );
+  animation: cv-motion-sweep 44s ease-in-out infinite alternate;
+}
+.cv-motion-rays::after {
+  background: radial-gradient(46% 40% at 58% 18%, rgba(255, 240, 210, 0.16), transparent 72%);
+  animation: cv-motion-breathe 28s ease-in-out infinite alternate;
+}
+
+.cv-motion-deep {
+  background: linear-gradient(180deg, #02100f 0%, #06231f 66%, #010807 100%);
+}
+.cv-motion-deep::before {
+  background: radial-gradient(56% 46% at 50% 52%, rgba(20, 160, 150, 0.26), transparent 72%);
+  animation: cv-motion-breathe 32s ease-in-out infinite alternate;
+}
+.cv-motion-deep::after {
+  background: radial-gradient(40% 34% at 72% 30%, rgba(190, 150, 70, 0.14), transparent 74%);
+  animation: cv-motion-veil-b 52s ease-in-out infinite alternate;
+}
+
+/*
+ * Five shapes, shared out among the six designs. Keeping the movement in a
+ * small set and varying the duration is what stops them looking like six
+ * versions of one idea, and it means a browser has five animations to
+ * understand rather than twelve.
+ */
+@keyframes cv-motion-veil-a {
+  from {
+    transform: translate3d(-6%, -3%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(7%, 4%, 0) scale(1.22);
+  }
+}
+
+@keyframes cv-motion-veil-b {
+  from {
+    transform: translate3d(6%, 4%, 0) scale(1.18);
+  }
+  to {
+    transform: translate3d(-7%, -5%, 0) scale(1);
+  }
+}
+
+@keyframes cv-motion-sweep {
+  from {
+    transform: translate3d(-26%, 0, 0);
+  }
+  to {
+    transform: translate3d(26%, 0, 0);
+  }
+}
+
+@keyframes cv-motion-turn {
+  from {
+    transform: rotate(0deg) scale(1.12);
+  }
+  to {
+    transform: rotate(360deg) scale(1.12);
+  }
+}
+
+@keyframes cv-motion-breathe {
+  from {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+/*
+ * A preview is a thumbnail. There can be forty on a planning page, and forty
+ * running animations is a warm laptop and a planner that stutters while
+ * somebody drags a song. Away from the projector these hold their first frame,
+ * which is enough to see which background it is.
+ */
+.cv-motion-still::before,
+.cv-motion-still::after {
+  animation: none;
+  will-change: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [style*="cv-slide-"],
-  .cv-drift {
+  .cv-drift,
+  .cv-motion::before,
+  .cv-motion::after {
     animation: none !important;
   }
 }

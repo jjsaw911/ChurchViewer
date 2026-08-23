@@ -850,8 +850,9 @@ function ActivityBlock({
                 accept="image/*,video/*"
                 kinds={["image", "video"]}
                 colours
+                motion
                 uploadsEnabled={shared.uploadsEnabled}
-                hint="Behind the words for this one activity — a picture, a silent loop, or a colour. Empty uses the song's own, then the service's."
+                hint="Behind the words for this one activity — a picture, a silent loop, a colour, or one that moves. Empty uses the song's own, then the service's."
               />
             </div>
 
