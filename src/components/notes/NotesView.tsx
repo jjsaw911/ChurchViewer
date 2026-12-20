@@ -14,7 +14,7 @@ export type SavedNotes = {
   listenedMs: number;
 };
 
-function formatDate(value: string): string {
+export function formatDate(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const [y, m, d] = value.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, {

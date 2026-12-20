@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findScriptureReferences } from "@/lib/notes/scripture";
 import { NOTES_LIMITS, type SermonNotes } from "@/lib/notes/types";
-import NotesView, { type SavedNotes, notesAsText } from "@/components/notes/NotesView";
+import NotesView, { type SavedNotes, formatDate, notesAsText } from "@/components/notes/NotesView";
 
 /**
  * The note taker: listens to the service, writes it down as it goes, and turns
@@ -498,7 +498,7 @@ export default function ChurchNotes({ church = "" }: { church?: string }) {
                 <button type="button" onClick={() => setOpen(item)} className="min-w-0 flex-1 text-left">
                   <span className="block truncate font-medium hover:underline">{item.notes.title}</span>
                   <span className="block truncate text-sm text-stone-500">
-                    {[item.details.date, item.details.church, item.details.speaker].filter(Boolean).join(" · ")}
+                    {[item.details.date ? formatDate(item.details.date) : "", item.details.church, item.details.speaker].filter(Boolean).join(" · ")}
                   </span>
                 </button>
                 <button
