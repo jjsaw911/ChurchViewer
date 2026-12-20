@@ -20,6 +20,9 @@ export default async function MarketingLayout({ children }: LayoutProps<"/">) {
             <Logo />
           </Link>
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-on-wall-muted sm:gap-x-5">
+            <Link href="/notes" className={`hover:text-on-wall ${onWallFocusRing}`}>
+              Sermon notes
+            </Link>
             {user ? (
               <>
                 <span className="hidden text-on-wall-muted sm:inline">{user.email}</span>

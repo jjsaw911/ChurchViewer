@@ -47,6 +47,35 @@ export default async function TenantLayout({ children, params }: LayoutProps<"/s
    * them to sign in before they can download the thing that asks them to sign
    * in is a circle. It gives away nothing the address doesn't.
    */
+  /**
+   * The second exception is sermon notes. They are for whoever is sitting in
+   * the service — a visitor most of all — and they hold nothing of the
+   * church's: the notes stay on the listener's own phone. Without a
+   * membership the page gets the church's name and nothing else, not the
+   * staff menu.
+   */
+  const isNotes = path === "/notes" || path.startsWith("/notes?");
+  if (!access && isNotes) {
+    return (
+      <>
+        <header className="border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
+            <span className="text-lg font-semibold tracking-tight">{church.name}</span>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
+        <footer className="border-t border-stone-200 py-6 dark:border-stone-800">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-2 px-6 text-sm text-stone-500">
+            <LogoMark className="h-5 w-5" />
+            <a href={rootUrl("/notes")} className="hover:underline">
+              Free sermon notes by ChurchViewer
+            </a>
+          </div>
+        </footer>
+      </>
+    );
+  }
+
   if (!access && !path.startsWith("/download")) {
     return (
       <ChurchDoor
