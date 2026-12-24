@@ -1,11 +1,393 @@
 @import "tailwindcss";
 
+/*
+ * The colours, in three layers, because Tailwind v4 takes one value per token
+ * and `@theme` cannot be nested in a media query. Custom properties hold the
+ * pairs, `@theme inline` names them, and the media query below swaps them at
+ * runtime. `inline` is load-bearing: without it the light value is baked in at
+ * build time and dark mode dies silently, still passing lint and typecheck.
+ *
+ * Two families. The stone ones follow the theme, as everything here always
+ * has. The `wall` ones do not: a wall is the ground a projector throws light
+ * at, and it is dark at eleven in the morning in a bright hall as much as it
+ * is at night. The marketing masthead, the hero and the foot stand on it, so
+ * that the mark — drawn on #0e1117 to begin with — is on its own ground rather
+ * than pasted onto someone else's.
+ *
+ * On a wall ground the accent is always `on-wall-accent`. Never `accent`:
+ * amber-700 on #0e1117 is 3.3:1, which fails text contrast.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* The wall, and what reads on it. Same in both themes, on purpose. */
+  --cv-wall: #0e1117;
+  --cv-wall-edge: #232b3e;
+  --cv-on-wall: #f5f5f4;
+  --cv-on-wall-muted: #a8a29e;
+  --cv-on-wall-accent: #f59e0b;
+
+  /* Stone ground, following the theme. */
+  --cv-muted: #57534e;
+  --cv-accent: #b45309;
+  --cv-ring: #b45309;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cv-muted: #a8a29e;
+    --cv-accent: #f59e0b;
+    --cv-ring: #fbbf24;
+  }
+}
+
 @theme inline {
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     Arial, sans-serif;
+
+  /*
+   * The display voice, and the whole answer to "no web font". Byte for byte
+   * the SERIF stack in `themes.ts` that the Quiet and Hymn designs already draw
+   * with, so a heading on the marketing page and the words on the wall are the
+   * same typeface — installed everywhere, downloaded nowhere. There is no font
+   * file in this repo and no `@font-face` anywhere, which is what keeps the
+   * projector's offline guarantee structural rather than remembered.
+   */
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+
+  --color-wall: var(--cv-wall);
+  --color-wall-edge: var(--cv-wall-edge);
+  --color-on-wall: var(--cv-on-wall);
+  --color-on-wall-muted: var(--cv-on-wall-muted);
+  --color-on-wall-accent: var(--cv-on-wall-accent);
+
+  --color-muted: var(--cv-muted);
+  --color-accent: var(--cv-accent);
+  --color-ring: var(--cv-ring);
 }
 
 body {
   font-family: var(--font-sans);
+}
+
+@layer components {
+  /*
+   * The marketing measure, as a grid rather than a centred box.
+   *
+   * A section that wants the full width asks for it with `cv-bleed` and gets
+   * it, instead of reaching for the negative margin that gives a scrolling
+   * page a horizontal wobble on a phone. Everything else lands in the middle
+   * column without knowing the grid is there, so the eight pages that already
+   * carry their own `max-w-md` keep the measure they had.
+   */
+  .cv-well {
+    --cv-gutter: 1rem;
+    display: grid;
+    grid-template-columns:
+      [full-start] minmax(var(--cv-gutter), 1fr)
+      [content-start] min(72rem, 100% - (var(--cv-gutter) * 2)) [content-end]
+      minmax(var(--cv-gutter), 1fr) [full-end];
+    padding-block: 3rem;
+  }
+
+  .cv-well > * {
+    grid-column: content;
+    /*
+     * Both of these are about the same bug, and it is a subtle one.
+     *
+     * Every page in this route group centres itself with `mx-auto`, and an
+     * auto inline margin on a grid item makes the item size itself to its
+     * content rather than to its track. On /support that content is a cost
+     * table 32rem wide at its narrowest, so the item took 514px inside a 343px
+     * column and dragged every paragraph beside it out with it — a page that
+     * scrolled sideways on a phone, with the table's own `overflow-x-auto`
+     * wrapper never getting the chance to do its job.
+     *
+     * `width: 100%` puts the item back on the track; `min-width: 0` lets what
+     * is inside it shrink and scroll instead of pushing. A child that sets its
+     * own width still wins — utilities are a later layer than this one.
+     */
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cv-well > .cv-bleed {
+    grid-column: full;
+  }
+
+  /*
+   * A page that opens or closes on a full-width band should meet the masthead
+   * and the foot directly, with no pale strip between. Where `:has()` is not
+   * supported the band simply keeps its air — looser, never broken.
+   */
+  .cv-well:has(> .cv-bleed:first-child) {
+    padding-block-start: 0;
+  }
+
+  .cv-well:has(> .cv-bleed:last-child) {
+    padding-block-end: 0;
+  }
+
+  @media (width >= 40rem) {
+    .cv-well {
+      --cv-gutter: 1.5rem;
+    }
+  }
+
+  /*
+   * The box the demonstration projector is drawn in.
+   *
+   * `SlideCanvas` measures itself in `cqw`, so the box has to be a size
+   * container or the words have nothing to be a percentage of. The font-size
+   * is inherited only where container units are unsupported — an invalid
+   * inline declaration is dropped, and the slide would otherwise fall back to
+   * 16px in a box six hundred pixels wide.
+   */
+  .cv-stage {
+    container-type: size;
+    font-size: clamp(0.95rem, 3.4vw, 2.1rem);
+  }
+}
+
+@supports not (container-type: size) {
+  /* `paddingInline: 6cqw` drops out with everything else, so the words would
+     sit against the edge of the box. */
+  .cv-stage {
+    padding: 5% 6%;
+  }
+}
+
+/*
+ * How a slide arrives, and how a still picture behind it keeps moving.
+ *
+ * Defined here rather than in the component because the projector draws these
+ * hundreds of times in a service and a class beats a fresh style object every
+ * slide. Names are prefixed so nothing in Tailwind's own space collides.
+ *
+ * A machine asked to reduce motion gets none of it. That setting is usually
+ * somebody telling their computer that movement makes them unwell, and a wall
+ * two metres wide is the worst place to ignore it.
+ */
+@keyframes cv-slide-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cv-slide-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.6cqh);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cv-backdrop-drift {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1.16) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+/*
+ * Motion backgrounds, drawn rather than filmed.
+ *
+ * Each design is one element: its own background is the base, and its two
+ * pseudo-elements are the light that moves over it. Two layers is the budget,
+ * and it is deliberate — the machine wired to the projector is routinely the
+ * oldest one in the building, and it is already decoding a slide transition
+ * every time somebody presses next. Only `transform` and `opacity` are
+ * animated, so the compositor does this and the main thread stays free for the
+ * thing the room is actually watching.
+ *
+ * The ids here are the ids in `lib/media/motion.ts`. A rule missing from this
+ * file is a background that resolves, passes every check, and draws nothing;
+ * `motion.test.ts` reads this stylesheet to make sure that can't happen
+ * quietly.
+ */
+.cv-motion {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.cv-motion::before,
+.cv-motion::after {
+  content: "";
+  position: absolute;
+  /*
+   * Oversized, so a layer that drifts or turns never brings its own edge into
+   * the frame. A projector finds the corner you forgot about.
+   */
+  inset: -35%;
+  will-change: transform;
+}
+
+.cv-motion-aurora {
+  background: linear-gradient(180deg, #04070f 0%, #071426 55%, #03060e 100%);
+}
+.cv-motion-aurora::before {
+  background: radial-gradient(58% 44% at 32% 34%, rgba(34, 197, 164, 0.3), transparent 70%);
+  animation: cv-motion-veil-a 34s ease-in-out infinite alternate;
+}
+.cv-motion-aurora::after {
+  background: radial-gradient(54% 40% at 68% 62%, rgba(59, 130, 246, 0.26), transparent 72%);
+  animation: cv-motion-veil-b 46s ease-in-out infinite alternate;
+}
+
+.cv-motion-embers {
+  background: linear-gradient(180deg, #0d0705 0%, #1a0c06 62%, #060302 100%);
+}
+.cv-motion-embers::before {
+  background: radial-gradient(52% 42% at 50% 92%, rgba(217, 119, 6, 0.32), transparent 72%);
+  animation: cv-motion-veil-a 30s ease-in-out infinite alternate;
+}
+.cv-motion-embers::after {
+  background: radial-gradient(44% 36% at 24% 82%, rgba(180, 60, 20, 0.26), transparent 70%);
+  animation: cv-motion-veil-b 44s ease-in-out infinite alternate;
+}
+
+.cv-motion-tide {
+  background: linear-gradient(180deg, #030a14 0%, #06182c 68%, #02060b 100%);
+}
+.cv-motion-tide::before {
+  background: linear-gradient(100deg, transparent 22%, rgba(56, 140, 200, 0.22) 50%, transparent 78%);
+  animation: cv-motion-sweep 38s ease-in-out infinite alternate;
+}
+.cv-motion-tide::after {
+  background: linear-gradient(80deg, transparent 26%, rgba(20, 90, 140, 0.2) 54%, transparent 84%);
+  animation: cv-motion-sweep 56s ease-in-out infinite alternate-reverse;
+}
+
+.cv-motion-nebula {
+  background: linear-gradient(160deg, #0a0512 0%, #1b0f2a 60%, #050209 100%);
+}
+.cv-motion-nebula::before {
+  background: radial-gradient(46% 40% at 38% 42%, rgba(147, 91, 216, 0.28), transparent 70%);
+  animation: cv-motion-turn 96s linear infinite;
+}
+.cv-motion-nebula::after {
+  background: radial-gradient(42% 36% at 64% 58%, rgba(196, 82, 150, 0.2), transparent 72%);
+  animation: cv-motion-turn 132s linear infinite reverse;
+}
+
+.cv-motion-rays {
+  background: linear-gradient(180deg, #08090b 0%, #14171c 66%, #050607 100%);
+}
+.cv-motion-rays::before {
+  /*
+   * Wide and faint on purpose. Thin bright stripes moiré against a projector's
+   * pixel grid and crawl, and that shimmer is the one artefact a room notices
+   * without being able to say what is wrong.
+   */
+  background: repeating-linear-gradient(
+    74deg,
+    transparent 0 3%,
+    rgba(255, 255, 255, 0.045) 7%,
+    transparent 11% 19%
+  );
+  animation: cv-motion-sweep 44s ease-in-out infinite alternate;
+}
+.cv-motion-rays::after {
+  background: radial-gradient(46% 40% at 58% 18%, rgba(255, 240, 210, 0.16), transparent 72%);
+  animation: cv-motion-breathe 28s ease-in-out infinite alternate;
+}
+
+.cv-motion-deep {
+  background: linear-gradient(180deg, #02100f 0%, #06231f 66%, #010807 100%);
+}
+.cv-motion-deep::before {
+  background: radial-gradient(56% 46% at 50% 52%, rgba(20, 160, 150, 0.26), transparent 72%);
+  animation: cv-motion-breathe 32s ease-in-out infinite alternate;
+}
+.cv-motion-deep::after {
+  background: radial-gradient(40% 34% at 72% 30%, rgba(190, 150, 70, 0.14), transparent 74%);
+  animation: cv-motion-veil-b 52s ease-in-out infinite alternate;
+}
+
+/*
+ * Five shapes, shared out among the six designs. Keeping the movement in a
+ * small set and varying the duration is what stops them looking like six
+ * versions of one idea, and it means a browser has five animations to
+ * understand rather than twelve.
+ */
+@keyframes cv-motion-veil-a {
+  from {
+    transform: translate3d(-6%, -3%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(7%, 4%, 0) scale(1.22);
+  }
+}
+
+@keyframes cv-motion-veil-b {
+  from {
+    transform: translate3d(6%, 4%, 0) scale(1.18);
+  }
+  to {
+    transform: translate3d(-7%, -5%, 0) scale(1);
+  }
+}
+
+@keyframes cv-motion-sweep {
+  from {
+    transform: translate3d(-26%, 0, 0);
+  }
+  to {
+    transform: translate3d(26%, 0, 0);
+  }
+}
+
+@keyframes cv-motion-turn {
+  from {
+    transform: rotate(0deg) scale(1.12);
+  }
+  to {
+    transform: rotate(360deg) scale(1.12);
+  }
+}
+
+@keyframes cv-motion-breathe {
+  from {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+/*
+ * A preview is a thumbnail. There can be forty on a planning page, and forty
+ * running animations is a warm laptop and a planner that stutters while
+ * somebody drags a song. Away from the projector these hold their first frame,
+ * which is enough to see which background it is.
+ */
+.cv-motion-still::before,
+.cv-motion-still::after {
+  animation: none;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [style*="cv-slide-"],
+  /* The drift is set inline as well as by class, and naming only the class
+     would leave the guarantee resting on the fact that the same branch
+     happens to add both. */
+  [style*="cv-backdrop-drift"],
+  .cv-drift,
+  .cv-motion::before,
+  .cv-motion::after {
+    animation: none !important;
+  }
 }

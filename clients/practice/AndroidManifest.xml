@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Practice, for Android.
+
+  A third app rather than a tab in the remote, because it is for a different
+  person. The remote is held by whoever drives the service; this is for the
+  guitarist learning their part on Thursday, who will never install a thing
+  called "Remote" and should not have to.
+
+  Its whole job is the practice page plus the two things a browser tab is bad
+  at: keeping the recordings when the phone is offline, and going on playing
+  when the screen goes dark in somebody's pocket.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.churchviewer.practice"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:label="ChurchViewer Practice"
+        android:icon="@mipmap/icon"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

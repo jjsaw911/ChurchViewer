@@ -1,42 +1,45 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { rootUrl } from "@/lib/env";
 import "./globals.css";
 
+const DESCRIPTION =
+  "Plan the running order, put the words on the wall, and hand your congregation the recording afterwards.";
+
+/**
+ * `metadataBase` comes from `rootUrl()` rather than a literal, because the
+ * host differs between the VM and a checkout on `lvh.me` and a hardcoded one
+ * would make every share card point at production from a laptop.
+ *
+ * No `opengraph-image.tsx`. `deploy.sh` builds before it restarts precisely so
+ * a compile error leaves the running site alone — which also means a generated
+ * image that throws at build time turns a deploy into an outage. When the card
+ * wants a picture, a static `opengraph-image.png` runs no code and cannot fail.
+ */
 export const metadata: Metadata = {
+  metadataBase: new URL(rootUrl()),
   title: {
     default: "ChurchViewer",
     template: "%s · ChurchViewer",
   },
-  description: "Watch and listen to services, sermons, and series.",
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "ChurchViewer",
+    title: "ChurchViewer",
+    description: DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ChurchViewer",
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-        <header className="border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-4">
-            <Link href="/" className="text-lg font-semibold tracking-tight">
-              Church<span className="text-amber-700 dark:text-amber-500">Viewer</span>
-            </Link>
-            <nav className="flex items-center gap-6 text-sm font-medium">
-              <Link href="/" className="hover:text-amber-700 dark:hover:text-amber-500">
-                Library
-              </Link>
-              <Link href="/series" className="hover:text-amber-700 dark:hover:text-amber-500">
-                Series
-              </Link>
-            </nav>
-          </div>
-        </header>
-
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
-
-        <footer className="border-t border-stone-200 py-6 dark:border-stone-800">
-          <div className="mx-auto max-w-6xl px-6 text-sm text-stone-500">
-            ChurchViewer &middot; recorded services, on demand.
-          </div>
-        </footer>
+        {children}
       </body>
     </html>
   );
